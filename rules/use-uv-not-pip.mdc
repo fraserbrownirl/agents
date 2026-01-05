@@ -2,112 +2,22 @@
 alwaysApply: true
 ---
 
-# Use uv, Not Pip
+# Use uv, Not pip
 
-**This project uses uv for Python dependency management. NEVER use pip directly.**
+All Python dependency management uses uv exclusively.
 
-## Why uv
+## Command Reference
 
-1. **Blazing fast** - 10-100x faster than pip/poetry (installs in seconds, not minutes)
-2. **Deterministic builds** - `uv.lock` ensures exact versions
-3. **Virtual environment management** - Automatic venv handling
-4. **Dependency resolution** - Proper conflict detection with fast resolver
-5. **Dev dependencies** - Clean separation with `--dev` flag
-6. **Project metadata** - Single source of truth in `pyproject.toml` (PEP 621)
-
-## Required Commands
-
-### Installing packages
-
-```bash
-# GOOD: uv
-uv add requests
-uv add --dev pytest
-
-# BAD: Pip (NEVER use)
-pip install requests
-```
-
-### Running Python tools
-
-```bash
-# GOOD: uv run
-uv run python script.py
-uv run pytest
-uv run bandit -r apps/
-uv run ruff check .
-
-# BAD: Direct execution (may use wrong environment)
-python script.py
-pytest
-bandit -r apps/
-```
-
-### Installing all dependencies
-
-```bash
-# GOOD: uv
-uv sync
-uv sync --all-extras
-
-# BAD: Pip
-pip install -r requirements.txt
-```
-
-### Updating dependencies
-
-```bash
-# GOOD: uv
-uv lock --upgrade
-uv lock --upgrade-package requests
-
-# BAD: Pip
-pip install --upgrade requests
-```
-
-### Showing installed packages
-
-```bash
-# GOOD: uv
-uv pip list
-uv tree
-
-# BAD: Pip
-pip list
-pip freeze
-```
-
-### Regenerating lock file
-
-```bash
-# After editing pyproject.toml
-uv lock
-```
-
-## Dependency Files
-
-- **Use**: `pyproject.toml` (PEP 621 format) and `uv.lock`
-- **Never create**: `requirements.txt` (unless explicitly needed for Docker/deployment)
-
-## Command Reference (Poetry → uv)
-
-| Poetry | uv |
-|--------|-----|
-| `poetry install` | `uv sync` |
-| `poetry add X` | `uv add X` |
-| `poetry add --group dev X` | `uv add --dev X` |
+| pip/poetry | uv |
+|------------|-----|
+| `pip install <pkg>` | `uv add <pkg>` |
+| `pip install -r requirements.txt` | `uv sync` |
+| `python script.py` | `uv run python script.py` |
+| `pytest` | `uv run pytest` |
 | `poetry lock` | `uv lock` |
-| `poetry run X` | `uv run X` |
-| `poetry show` | `uv pip list` |
-| `poetry show --tree` | `uv tree` |
-| `poetry update` | `uv lock --upgrade` |
-| `poetry update X` | `uv lock --upgrade-package X` |
+| `poetry add --group dev X` | `uv add --dev X` |
 
-## Exceptions
+## Files
 
-The only acceptable use of pip is:
-1. Inside Dockerfiles (where uv may not be installed)
-2. CI environments that explicitly use pip for speed
-3. When the user explicitly requests pip
-
-Even in these cases, prefer uv when possible.
+- Use: `pyproject.toml` + `uv.lock`
+- Avoid: `requirements.txt` (unless needed for Docker)

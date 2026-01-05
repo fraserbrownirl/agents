@@ -2,217 +2,23 @@
 alwaysApply: true
 ---
 
-# CRITICAL: Use Bun, Not npm/yarn/pnpm
+# Use Bun, Not npm/yarn/pnpm
 
-**This project uses Bun exclusively for all JavaScript/TypeScript operations. NEVER use npm, yarn, or pnpm.**
+All JavaScript/TypeScript operations use Bun exclusively.
 
-## Why Bun
-
-1. **All-in-one toolkit** - Runtime, package manager, test runner, and bundler in one
-2. **Blazing fast** - 10-100x faster than npm for installs, near-instant startup
-3. **Native TypeScript/JSX** - No transpilation step needed
-4. **Drop-in Node.js replacement** - Compatible with most Node.js APIs
-5. **Built-in test runner** - Jest-compatible, no configuration needed
-6. **Native bundler** - Fast bundling for browsers and servers
-
-## Required Commands
-
-### Package Management
-
-```bash
-# GOOD: Bun
-bun install                    # Install all dependencies
-bun add <package>              # Add a dependency
-bun add -d <package>           # Add a dev dependency
-bun remove <package>           # Remove a dependency
-bun update                     # Update dependencies
-
-# BAD: npm/yarn/pnpm (NEVER use)
-npm install
-npm add <package>
-yarn add <package>
-pnpm install
-```
-
-### Running Scripts
-
-```bash
-# GOOD: Bun
-bun run dev                    # Run dev script
-bun run build                  # Run build script
-bun run <script>               # Run any package.json script
-bun <file.ts>                  # Run TypeScript directly
-bun <file.js>                  # Run JavaScript
-
-# BAD: npm/node (NEVER use for this project)
-npm run dev
-node script.js
-npx some-tool
-```
-
-### Executing Packages
-
-```bash
-# GOOD: Bun
-bunx <package>                 # Execute a package (like npx)
-bunx playwright test           # Run playwright
-bunx tsc --noEmit              # Type check
-
-# BAD: npx (NEVER use)
-npx <package>
-```
-
-### Testing
-
-```bash
-# GOOD: Bun
-bun test                       # Run tests
-bun test --watch               # Watch mode
-bun test <file>                # Run specific test file
-
-# BAD: Jest/Vitest directly (use bun test)
-jest
-vitest
-npm test
-```
-
-### Building
-
-```bash
-# GOOD: Bun bundler
-bun build ./src/index.ts --outdir ./dist
-bun build ./src/index.ts --target browser
-bun build ./src/index.ts --minify
-
-# For frameworks, still use bun run:
-bun run build                  # Runs framework's build
-```
-
-## Lock Files
-
-- **Use**: `bun.lockb` (binary) or `bun.lock` (text, v1.2+)
-- **Never create**: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`
-- **If found**: Delete and regenerate with `bun install`
-
-## Configuration
-
-Bun uses `bunfig.toml` for configuration:
-
-```toml
-# bunfig.toml
-[install]
-# Faster installs with frozen lockfile in CI
-frozen = true
-
-[test]
-coverage = true
-```
-
-## Command Reference (npm → bun)
+## Command Reference
 
 | npm | bun |
 |-----|-----|
 | `npm install` | `bun install` |
 | `npm install <pkg>` | `bun add <pkg>` |
 | `npm install -D <pkg>` | `bun add -d <pkg>` |
-| `npm uninstall <pkg>` | `bun remove <pkg>` |
 | `npm run <script>` | `bun run <script>` |
 | `npm test` | `bun test` |
-| `npm start` | `bun run start` |
 | `npx <pkg>` | `bunx <pkg>` |
-| `npm update` | `bun update` |
-| `npm audit` | `bun audit` |
+| `node script.js` | `bun script.js` |
 
-## Bun-Specific Features
+## Lock Files
 
-### Direct TypeScript Execution
-
-```bash
-# No build step needed!
-bun run server.ts
-bun run script.tsx
-```
-
-### Hot Reloading
-
-```bash
-bun --hot run server.ts       # Hot reload on file changes
-bun --watch run server.ts     # Restart on file changes
-```
-
-### Environment Variables
-
-```bash
-bun --env-file=.env.local run dev
-```
-
-### Workspaces
-
-```json
-// package.json
-{
-  "workspaces": ["apps/*", "packages/*"]
-}
-```
-
-```bash
-bun install                    # Installs all workspace deps
-bun --filter <name> <cmd>      # Run in specific workspace
-```
-
-## Docker
-
-```dockerfile
-# Use official Bun image
-FROM oven/bun:1 AS base
-WORKDIR /app
-
-# Install dependencies
-COPY package.json bun.lockb ./
-RUN bun install --frozen-lockfile
-
-# Copy source and build
-COPY . .
-RUN bun run build
-
-# Run
-CMD ["bun", "run", "start"]
-```
-
-## CI/CD (GitHub Actions)
-
-```yaml
-- uses: oven-sh/setup-bun@v1
-  with:
-    bun-version: latest
-
-- run: bun install
-- run: bun test
-- run: bun run build
-```
-
-## Exceptions
-
-The ONLY acceptable use of npm/npx:
-1. Installing Bun itself: `npm install -g bun`
-2. Explicitly incompatible tools (rare, document why)
-
-Even in these cases, prefer:
-```bash
-curl -fsSL https://bun.sh/install | bash  # Install bun
-```
-
-## Checklist Before Running Commands
-
-1. [ ] Am I using `bun` instead of `npm`, `yarn`, or `pnpm`?
-2. [ ] Am I using `bunx` instead of `npx`?
-3. [ ] Am I running TypeScript directly with `bun` instead of `node` + transpilation?
-4. [ ] Is the lock file `bun.lockb` or `bun.lock`, not `package-lock.json`?
-
-## Why This Matters
-
-- Consistent tooling across the project
-- Faster development cycles (installs in seconds)
-- Native TypeScript support without build steps
-- Unified testing with `bun test`
-- Simpler CI/CD with single tool
+- Use: `bun.lockb` or `bun.lock`
+- Delete if found: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`

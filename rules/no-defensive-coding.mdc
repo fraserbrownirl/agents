@@ -2,150 +2,33 @@
 alwaysApply: true
 ---
 
-# No Defensive Coding Patterns
+# No Defensive Coding
 
-**Do not write defensive code that handles impossible scenarios or adds unnecessary complexity. Code should fail fast and explicitly when dependencies or assumptions are violated.**
+Don't handle impossible scenarios. Fail fast when assumptions are violated.
 
-## Forbidden Patterns
-
-### Try/Except Around Required Dependency Imports
+## Forbidden
 
 ```python
-# BAD: Defensive import for required dependency
+# BAD: Required dependency can't be None
 try:
-    from pgvector.asyncpg import register_vector
+    from required_package import thing
 except ImportError:
-    register_vector = None  # This will never happen if dependency is installed
+    thing = None
 
-# BAD: Checking if required import exists
-if register_vector:
-    await register_vector(conn)  # Unnecessary check - it's always available
+if thing:  # Unnecessary check
+    thing.do()
 ```
 
-**Rule**: If a package is listed in `pyproject.toml` or `requirements.txt` as a required dependency, import it directly. Do not wrap imports in try/except blocks.
+## Required
 
 ```python
-# GOOD: Direct import for required dependency
-from pgvector.asyncpg import register_vector
-
-# GOOD: Use it directly without checks
-await register_vector(conn)
+# GOOD: Import directly, use directly
+from required_package import thing
+thing.do()
 ```
 
-### Unnecessary None Checks for Required Dependencies
+## Acceptable Defensive Code
 
-```python
-# BAD: Checking if required dependency is None
-if some_required_library:
-    some_required_library.do_something()
-
-# GOOD: Use required dependency directly
-some_required_library.do_something()
-```
-
-### Defensive Checks That Can Never Fail
-
-```python
-# BAD: Checking if required function exists
-if hasattr(module, 'required_function'):
-    module.required_function()  # This check is always True
-
-# BAD: Checking if required class exists
-if SomeClass:  # Always truthy
-    instance = SomeClass()
-```
-
-### Silent Fallbacks for Required Operations
-
-```python
-# BAD: Silent fallback when operation must succeed
-try:
-    result = critical_operation()
-except Exception:
-    result = None  # This masks bugs - critical operations must fail explicitly
-    logger.warning("Operation failed but continuing...")
-
-# GOOD: Let failures propagate
-result = critical_operation()  # Fail fast if it doesn't work
-```
-
-## When Defensive Code Is Acceptable
-
-### Optional Dependencies (Not in requirements.txt)
-
-```python
-# GOOD: Optional dependency that may not be installed
-try:
-    from optional_package import feature
-    HAS_FEATURE = True
-except ImportError:
-    HAS_FEATURE = False
-
-# Then check before using
-if HAS_FEATURE:
-    feature.do_something()
-```
-
-### Runtime Failures (Not Import Failures)
-
-```python
-# GOOD: Handling runtime errors that can legitimately occur
-try:
-    response = await client.get(url)
-    return response.json()
-except httpx.HTTPError as e:
-    logger.error(f"HTTP request failed: {e}")
-    raise  # Re-raise to fail fast
-```
-
-### Security-Critical Fail-Secure Patterns
-
-```python
-# GOOD: Fail-secure for security (explicitly documented)
-def get_allowed_emails() -> List[str]:
-    try:
-        emails = load_from_secret_manager()
-        return emails
-    except Exception:
-        # Fail-secure: deny all if whitelist can't be loaded
-        logger.warning("Could not load whitelist - denying all")
-        return []  # Explicit security decision, not defensive slop
-```
-
-## Rules
-
-1. **Required dependencies**: Import directly, no try/except, no None checks
-2. **Optional dependencies**: Use try/except only if dependency is truly optional (not in requirements.txt)
-3. **Runtime errors**: Handle with try/except only if error can legitimately occur at runtime
-4. **Fail fast**: If something must work, let it fail immediately with clear error messages
-5. **No silent failures**: Every exception handler must either log and re-raise, or have explicit justification
-
-## How to Identify Defensive Slop
-
-Ask yourself:
-- Is this dependency required? → Import directly
-- Can this check ever be False? → Remove the check
-- Would this code path ever execute? → Remove dead code
-- Am I handling an error that can't actually happen? → Remove the handler
-
-## Examples from This Codebase
-
-### Before (Defensive Slop)
-```python
-try:
-    from pgvector.asyncpg import register_vector
-except ImportError:
-    register_vector = None
-
-# Later...
-if register_vector:
-    await register_vector(conn)
-```
-
-### After (Clean)
-```python
-from pgvector.asyncpg import register_vector
-
-# Later...
-await register_vector(conn)
-```
+- Optional dependencies (not in requirements.txt)
+- Runtime errors that can legitimately occur
+- Security fail-secure patterns (with explicit justification)

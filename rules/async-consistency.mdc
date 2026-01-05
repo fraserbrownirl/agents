@@ -4,108 +4,15 @@ alwaysApply: true
 
 # Async Consistency
 
-**Do not mix synchronous and asynchronous I/O operations. If a function is async, all I/O within it must be async.**
+If a function is async, ALL I/O within it must be async. No blocking calls.
 
-## Forbidden Patterns
+## Use These
 
-### Sync HTTP in async function
+| Blocking | Async Alternative |
+|----------|-------------------|
+| `requests` | `httpx.AsyncClient` |
+| `open()` | `aiofiles.open()` |
+| `psycopg2` | `asyncpg` |
+| `time.sleep()` | `asyncio.sleep()` |
 
-```python
-# BAD: requests is synchronous, blocks the event loop
-async def fetch_data(url: str) -> dict:
-    response = requests.get(url)  # BLOCKS!
-    return response.json()
-```
-
-### Sync file I/O in async function
-
-```python
-# BAD: Blocking file operations
-async def read_config() -> dict:
-    with open("config.json") as f:  # BLOCKS!
-        return json.load(f)
-```
-
-### Sync database in async function
-
-```python
-# BAD: Synchronous database driver
-async def get_user(user_id: str) -> User:
-    conn = psycopg2.connect(DATABASE_URL)  # BLOCKS!
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
-    return cursor.fetchone()
-```
-
-### Sync sleep in async function
-
-```python
-# BAD: Blocks entire event loop
-async def retry_with_delay():
-    time.sleep(5)  # BLOCKS!
-    await do_something()
-```
-
-## Required Patterns
-
-### Use async HTTP clients
-
-```python
-# GOOD: httpx or aiohttp
-import httpx
-
-async def fetch_data(url: str) -> dict:
-    async with httpx.AsyncClient() as client:
-        response = await client.get(url)
-        return response.json()
-```
-
-### Use async file I/O
-
-```python
-# GOOD: aiofiles
-import aiofiles
-
-async def read_config() -> dict:
-    async with aiofiles.open("config.json") as f:
-        content = await f.read()
-        return json.loads(content)
-```
-
-### Use async database drivers
-
-```python
-# GOOD: asyncpg for PostgreSQL
-import asyncpg
-
-async def get_user(user_id: str) -> User:
-    conn = await asyncpg.connect(DATABASE_URL)
-    row = await conn.fetchrow("SELECT * FROM users WHERE id = $1", user_id)
-    await conn.close()
-    return row
-```
-
-### Use async sleep
-
-```python
-# GOOD: asyncio.sleep
-import asyncio
-
-async def retry_with_delay():
-    await asyncio.sleep(5)  # Yields to event loop
-    await do_something()
-```
-
-## When Sync Is Acceptable
-
-- CPU-bound operations (but consider `run_in_executor` for long ones)
-- In-memory operations (dict lookups, list operations, etc.)
-- Synchronous entry points (script `main()`, CLI commands)
-- Small config files at startup (before event loop starts)
-
-## Why This Matters
-
-- One blocking call stops ALL concurrent operations
-- A single `requests.get()` in an async server blocks every other request
-- Defeats the entire purpose of async/await
-- Causes mysterious performance problems that are hard to diagnose
+Sync is acceptable for: CPU-bound ops, in-memory ops, startup config.

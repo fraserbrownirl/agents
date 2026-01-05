@@ -2,280 +2,45 @@
 alwaysApply: true
 ---
 
-# BFF Security Boundaries (Assume Breach Containment)
+# BFF Security Boundaries
 
-**Frontend code must NEVER have direct access to databases, secrets, or privileged operations. Assume RCE will occur - contain the blast radius.**
+Frontend code must NEVER have direct database access, secrets, or privileged operations.
 
-## Philosophy: Assume Breach Containment
-
-This codebase follows an "Assume Breach" strategy. The threat model assumes:
-- **Frontends are attack surfaces** - Next.js/SolidJS have server-side capabilities
-- **Zero-day exploits are inevitable** - Plan for compromise, not just prevention
-- **A compromised frontend is a gateway** - Lateral movement must be blocked
-
-**Goals when RCE occurs:**
-1. Neutralize the attacker's foothold immediately
-2. Ensure no persistence and no lateral movement
-3. Prevent data exfiltration
-
-## Architecture Enforcement
+## Architecture
 
 ```
-[User] → [Frontend SPA] → [BFF API Only] → [Backend Service] → [Database]
-              │                                    │
-              ├─ No direct DB access               ├─ Credentials stored here
-              ├─ No shell access                   ├─ Sensitive logic here
-              ├─ No secrets                        └─ Direct DB access here
-              └─ API calls only
+[Frontend SPA] → [BFF API Only] → [Backend Service] → [Database]
+     │                                    │
+     ├─ No DB access                      ├─ Credentials here
+     ├─ No secrets                        └─ DB access here
+     └─ API calls only
 ```
 
----
+## Forbidden in Frontend (`apps/frontend/src/**`)
 
-## Forbidden Patterns in Frontend Code
+- Database clients: `supabase.from()`, `prisma`, `pg`, `drizzle`
+- Service credentials: `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `*_SECRET`
+- Process spawning: `child_process`, `exec`, `spawn`
+- Code execution: `eval()`, `new Function()`, `import(userPath)`
+- File system: `fs.readFile()`, `fs.writeFile()`
 
-### 1. Direct Database Access
+## Required
 
-Frontend code (`apps/frontend/src/**`) must NEVER import or use database clients directly.
+- All data fetching through `/api/*` endpoints
+- Auth via tokens, not service keys
+- Pydantic validation at BFF layer
 
-```typescript
-// FORBIDDEN: Direct Supabase data queries in frontend components
-import { createClient } from '@supabase/supabase-js'
-const supabase = createClient(url, SERVICE_KEY)
-const { data } = await supabase.from('events').select('*')  // NO!
+## Container Security
 
-// FORBIDDEN: Any ORM or database driver
-import { Pool } from 'pg'
-import prisma from '@prisma/client'
-import { drizzle } from 'drizzle-orm'
-```
-
-```typescript
-// REQUIRED: All data fetching through BFF API
-const events = await fetch('/api/events').then(r => r.json())
-
-// REQUIRED: Use the API client abstraction
-import { api } from '@/lib/api'
-const events = await api.get('/api/events')
-```
-
-**Exception**: Supabase Auth client is allowed for authentication flows only (no data queries).
-
-### 2. Service Credentials in Frontend
-
-```typescript
-// FORBIDDEN: Service role keys, database URLs, API secrets
-process.env.SUPABASE_SECRET_KEY
-process.env.SUPABASE_SERVICE_ROLE_KEY
-process.env.DATABASE_URL
-process.env.OPENROUTER_API_KEY
-process.env.SPOTIFY_CLIENT_SECRET
-import.meta.env.VITE_SECRET_KEY  // Even with VITE_ prefix, secrets are forbidden
-```
-
-```typescript
-// ALLOWED: Public/anon keys only (designed for client exposure)
-process.env.SUPABASE_PUBLISHABLE_KEY
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-import.meta.env.VITE_SUPABASE_URL
-```
-
-### 3. Process Spawning and Code Execution
-
-```typescript
-// FORBIDDEN: All of these in frontend code
-import { exec, spawn, execSync, spawnSync } from 'child_process'
-import { fork } from 'child_process'
-require('child_process')
-
-// FORBIDDEN: Dynamic code execution
-eval(userInput)
-new Function(userCode)()
-import(userProvidedPath)
-
-// FORBIDDEN: Shell commands
-const { execSync } = require('child_process')
-execSync('rm -rf /')
-```
-
-### 4. File System Access Beyond Static Assets
-
-```typescript
-// FORBIDDEN: Reading arbitrary files
-import fs from 'fs'
-import { readFile, writeFile } from 'fs/promises'
-fs.readFileSync('/etc/passwd')
-
-// FORBIDDEN: Path manipulation with user input
-const filePath = path.join(baseDir, userInput)  // Path traversal risk
-```
-
-### 5. Server-Side Rendering User Code
-
-```typescript
-// FORBIDDEN: Rendering user-provided JSX/MDX as code
-import { renderToString } from 'solid-js/web'
-renderToString(<>{userProvidedJSX}</>)  // RCE vector!
-
-// FORBIDDEN: MDX compilation without sandboxing
-import { compile } from '@mdx-js/mdx'
-await compile(userProvidedMDX)  // Expressions execute on server!
-```
-
----
-
-## Required Patterns
-
-### 1. API-First Data Access
-
-All data operations MUST go through the BFF API layer:
-
-```typescript
-// REQUIRED: Frontend fetches through API
-// apps/frontend/src/lib/api.ts
-export const api = {
-  get: (path: string) => fetch(path).then(handleResponse),
-  post: (path: string, data: unknown) =>
-    fetch(path, { method: 'POST', body: JSON.stringify(data) }).then(handleResponse),
-}
-
-// REQUIRED: Backend handles database access
-// apps/frontend/main.py (FastAPI backend)
-@app.get("/api/events")
-async def get_events(db: Database = Depends(get_db)):
-    return await db.fetch_events()  # Database access in backend only
-```
-
-### 2. Authentication Token Flow
-
-```typescript
-// REQUIRED: Frontend uses auth tokens, not service keys
-import { supabase } from '@/lib/supabase'
-
-// Get user session (client-side auth)
-const { data: { session } } = await supabase.auth.getSession()
-
-// Send token to backend for verification
-const response = await fetch('/api/protected', {
-  headers: {
-    'Authorization': `Bearer ${session.access_token}`
-  }
-})
-```
-
-```python
-# REQUIRED: Backend verifies tokens and uses service credentials
-# apps/frontend/api/routes.py
-@app.get("/api/protected")
-async def protected_route(user: User = Depends(get_current_user)):
-    # Backend uses service role to fetch data
-    # User only gets what they're authorized to see
-    return await fetch_user_data(user.id)
-```
-
-### 3. Input Validation at API Boundaries
-
-```python
-# REQUIRED: Validate all input at the BFF layer
-from pydantic import BaseModel, Field
-
-class CreateEventRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-
-@app.post("/api/events")
-async def create_event(request: CreateEventRequest):  # Validated!
-    ...
-```
-
----
-
-## Container Security Requirements
-
-When deploying frontend containers:
-
-### 1. Use Distroless Base Images
-
-```dockerfile
-# REQUIRED: No shell, no package managers
-FROM gcr.io/distroless/nodejs:18
-# Attackers can't: apt-get, curl, wget, sh, bash
-
-# FORBIDDEN: Full OS images
-FROM node:18  # Has shell, package manager, utilities
-FROM ubuntu:22.04  # Attack toolkit included
-```
-
-### 2. Read-Only Root Filesystem
-
-```yaml
-# REQUIRED: In Cloud Run or Kubernetes
-spec:
-  containers:
-    - name: frontend
-      securityContext:
-        readOnlyRootFilesystem: true  # No persistence
-```
-
-### 3. Non-Root User
-
-```dockerfile
-# REQUIRED: Run as non-root
-USER nonroot:nonroot
-
-# FORBIDDEN: Running as root
-USER root
-```
-
-### 4. Network Policy Default Deny
-
-```yaml
-# REQUIRED: Explicit allowlist for egress
-# Only allow: DNS (53), BFF API endpoint
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-spec:
-  policyTypes:
-    - Egress
-  egress:
-    - to:
-        - namespaceSelector: {}
-      ports:
-        - protocol: UDP
-          port: 53  # DNS only
-    - to:
-        - podSelector:
-            matchLabels:
-              app: bff-api  # BFF only
-```
-
----
+- Distroless images (no shell)
+- Read-only root filesystem
+- Non-root user
+- Network policy: egress to BFF only
 
 ## Verification Checklist
 
-Before merging frontend code, verify:
-
-1. [ ] **No database imports** in `apps/frontend/src/`
-2. [ ] **No service credentials** referenced (grep for `SECRET`, `SERVICE_ROLE`, `DATABASE_URL`)
-3. [ ] **No child_process** imports
-4. [ ] **No eval/Function** with dynamic input
-5. [ ] **No fs operations** beyond static asset serving
-6. [ ] **All data fetching** through `/api/*` endpoints
-7. [ ] **Authentication** uses tokens, not service keys
-
-## Why This Matters
-
-The Mintlify vulnerabilities (CVE-2025-67843, CVE-2025-67842, CVE-2025-67845) compromised:
-- Discord
-- Vercel
-- Twitter
-- Cursor
-
-**Attack vector**: MDX expression execution → RCE → Secret theft → Supply chain compromise
-
-**One oversight can compromise your entire customer base.**
-
-This architecture ensures that even if RCE occurs in the frontend:
-- No database credentials to steal
-- No lateral movement to backend services
-- No persistence mechanism available
-- Blast radius contained to single request
+Before merging frontend code:
+- [ ] No database imports
+- [ ] No `SECRET`, `SERVICE_ROLE`, `DATABASE_URL` references
+- [ ] No `child_process` or `fs` imports
+- [ ] All data through `/api/*`

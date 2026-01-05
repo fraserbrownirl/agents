@@ -4,71 +4,17 @@ alwaysApply: true
 
 # No Hardcoded Values
 
-**Never hardcode magic numbers, URLs, timeouts, limits, or configuration values directly in code.**
+Never hardcode magic numbers, URLs, timeouts, or config values.
 
-## Forbidden Patterns
-
-```python
-# BAD: Magic numbers
-await asyncio.sleep(30)
-if len(results) > 100:
-    paginate()
-retry_count = 3
-
-# BAD: Hardcoded URLs
-response = await client.get("https://api.example.com/v1/data")
-
-# BAD: Hardcoded credentials or identifiers
-bucket_name = "my-prod-bucket"
-project_id = "local-pulse-12345"
-```
-
-## Required Patterns
-
-### 1. Use named constants
+Use named constants or centralized settings:
 
 ```python
-# GOOD: Constants at module level
 MAX_RESULTS = 100
-RETRY_COUNT = 3
 RETRY_DELAY_SECONDS = 30
 
-await asyncio.sleep(RETRY_DELAY_SECONDS)
-if len(results) > MAX_RESULTS:
-    paginate()
-```
-
-### 2. Use configuration files/classes
-
-```python
-# GOOD: Centralized config
+# Or from settings
 from config import settings
-
-response = await client.get(settings.API_BASE_URL)
-await asyncio.sleep(settings.RETRY_DELAY)
+await client.get(settings.API_BASE_URL)
 ```
 
-### 3. Use environment variables for environment-specific values
-
-```python
-# GOOD: Environment-driven
-import os
-
-API_URL = os.environ["API_BASE_URL"]
-BUCKET_NAME = os.environ["STORAGE_BUCKET"]
-```
-
-## Exceptions (acceptable hardcoding)
-
-- `0`, `1`, `-1` when semantically obvious (loop starts, increments, not-found)
-- Empty strings `""` for defaults
-- Boolean `True`/`False`
-- HTTP status codes when immediately obvious (`return 200`, `return 404`)
-- Standard ports when protocol-defined (`443`, `80`)
-
-## Why This Matters
-
-- Hardcoded values are scattered and hard to find when they need changing
-- Different environments need different values
-- Magic numbers make code hard to understand ("what does 30 mean here?")
-- Centralizing config makes testing easier (mock the config, not the code)
+Exceptions: `0`, `1`, `-1`, empty strings, booleans, obvious HTTP status codes (200, 404).

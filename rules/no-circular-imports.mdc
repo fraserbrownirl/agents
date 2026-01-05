@@ -4,119 +4,19 @@ alwaysApply: true
 
 # No Circular Imports
 
-**Never create import cycles between modules. Structure code to have clear, one-directional dependencies.**
-
-## Forbidden Patterns
-
-```python
-# models.py
-from services import UserService  # Imports services
-
-class User:
-    def get_service(self) -> UserService:
-        return UserService(self)
-
-# services.py
-from models import User  # Imports models -> CIRCULAR!
-
-class UserService:
-    def __init__(self, user: User):
-        self.user = user
-```
+Never create import cycles. Structure code with one-directional dependencies.
 
 ## Solutions
 
-### 1. Restructure to eliminate the cycle
+1. **Restructure**: Move shared code to separate module
+2. **TYPE_CHECKING**: `if TYPE_CHECKING:` for type hints only
+3. **Protocols**: Define interfaces in separate `types.py`
+4. **Dependency injection**: Accept interfaces, not concrete classes
 
-```python
-# models.py - No imports from services
-class User:
-    pass
-
-# services.py - Imports models (one direction only)
-from models import User
-
-class UserService:
-    def __init__(self, user: User):
-        self.user = user
-```
-
-### 2. Use TYPE_CHECKING for type hints only
-
-```python
-# models.py
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from services import UserService  # Only imported during type checking
-
-class User:
-    service: "UserService"  # Forward reference as string
-```
-
-### 3. Move shared types to a separate module
-
-```python
-# types.py - Shared types, no business logic
-from typing import Protocol
-
-class UserProtocol(Protocol):
-    id: str
-    email: str
-
-# models.py
-from types import UserProtocol
-
-# services.py
-from types import UserProtocol
-```
-
-### 4. Use dependency injection instead of direct imports
-
-```python
-# services.py
-class UserService:
-    def __init__(self, user_repository):  # Accept interface, not concrete class
-        self.repository = user_repository
-```
-
-### 5. Import inside functions (last resort)
-
-```python
-# Only when restructuring is impractical
-def get_user_service():
-    from services import UserService  # Local import
-    return UserService()
-```
-
-## Dependency Direction Rules
-
-Follow these dependency directions (A → B means A can import B):
+## Dependency Direction
 
 ```
-routes → services → repositories → models
-                 ↘              ↘
-                  → utils        → types/schemas
+routes → services → repositories → models → types
 ```
 
-- **routes/api** → can import services, models, schemas
-- **services** → can import repositories, models, utils
-- **repositories** → can import models, database
-- **models** → should import only standard library and types
-- **utils** → should import only standard library
-
-## How to Detect Circular Imports
-
-If you see errors like:
-
-- `ImportError: cannot import name 'X' from partially initialized module 'Y'`
-- `AttributeError: module 'X' has no attribute 'Y'`
-
-You likely have a circular import.
-
-## Why This Matters
-
-- Circular imports cause runtime errors that are hard to debug
-- They indicate tangled architecture that's hard to maintain
-- They make testing difficult (can't import one module without the other)
-- They prevent proper code organization and separation of concerns
+Models should only import standard library and types.

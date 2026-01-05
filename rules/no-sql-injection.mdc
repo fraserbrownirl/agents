@@ -2,69 +2,19 @@
 alwaysApply: true
 ---
 
-# CRITICAL: SQL Injection Prevention
+# No SQL Injection
 
-**NEVER use string concatenation, f-strings, or .format() to build SQL queries.**
+FORBIDDEN: f-strings, concatenation, `.format()` in SQL queries.
 
-## Absolutely Forbidden
-
-```python
-# BAD: F-string injection vulnerability
-query = f"SELECT * FROM users WHERE id = {user_id}"
-query = f"SELECT * FROM events WHERE name = '{event_name}'"
-
-# BAD: String concatenation
-query = "SELECT * FROM users WHERE id = " + str(user_id)
-
-# BAD: .format()
-query = "SELECT * FROM users WHERE email = '{}'".format(email)
-
-# BAD: % formatting
-query = "SELECT * FROM users WHERE id = %s" % user_id
-```
-
-## Required: Parameterized Queries Only
-
-### With asyncpg / Supabase
+REQUIRED: Parameterized queries only.
 
 ```python
-# GOOD: Positional parameters
+# asyncpg
 await conn.fetch("SELECT * FROM users WHERE id = $1", user_id)
-await conn.fetch("SELECT * FROM events WHERE name = $1 AND date > $2", name, date)
 
-# GOOD: Supabase client (automatically parameterized)
+# SQLAlchemy
+await conn.execute(text("SELECT * FROM users WHERE id = :id"), {"id": user_id})
+
+# Supabase
 supabase.table("users").select("*").eq("id", user_id).execute()
 ```
-
-### With SQLAlchemy
-
-```python
-# GOOD: Use bindparams or ORM
-from sqlalchemy import text
-
-await conn.execute(text("SELECT * FROM users WHERE id = :id"), {"id": user_id})
-```
-
-### For dynamic column/table names
-
-```python
-# If you MUST use dynamic identifiers (rare), validate against allowlist:
-ALLOWED_COLUMNS = {"name", "date", "location"}
-
-if column not in ALLOWED_COLUMNS:
-    raise ValueError(f"Invalid column: {column}")
-
-# Then use identifier quoting (still prefer avoiding this pattern)
-query = f'SELECT * FROM events ORDER BY "{column}"'
-```
-
-## This Applies To
-
-- All database queries (PostgreSQL, SQLite, MySQL, etc.)
-- All ORMs and query builders
-- Raw SQL in migrations
-- Any string that will be executed as SQL
-
-## No Exceptions
-
-There is NO safe way to use f-strings or concatenation for SQL values. Even if you "know" the input is safe, use parameterized queries. Future code changes might introduce unsafe inputs.

@@ -2,266 +2,30 @@
 alwaysApply: true
 ---
 
-# CRITICAL: No Code Injection or Untrusted Execution
+# No Code Injection
 
-**NEVER execute, evaluate, or render user-provided code on the server. NEVER serve resources without verifying ownership. ALWAYS sanitize file paths.**
+NEVER execute user-provided code. NEVER serve resources without ownership verification. ALWAYS sanitize paths.
 
-This rule prevents the class of vulnerabilities that enabled supply-chain attacks on Discord, Vercel, Twitter, and Cursor via their documentation platform (Mintlify CVE-2025-67843, CVE-2025-67842, CVE-2025-67845).
+## Forbidden
 
-## 1. NEVER Execute User-Provided Code
+- `eval()`, `exec()`, `compile()` with user input
+- `subprocess.run(user_input, shell=True)`
+- `new Function(userCode)()`, `import(userPath)`
+- Rendering user-provided JSX/MDX as executable code
+- Direct path concatenation: `f"/uploads/{user_filename}"`
 
-### Absolutely Forbidden
-
-```python
-# BAD: eval() on any user input
-result = eval(user_expression)
-
-# BAD: exec() on any user input
-exec(user_code)
-
-# BAD: Compiling user code
-code = compile(user_input, "<string>", "exec")
-exec(code)
-
-# BAD: Dynamic import from user input
-module = __import__(user_module_name)
-
-# BAD: subprocess with user input as command
-subprocess.run(user_command, shell=True)
-subprocess.Popen(user_input, shell=True)
-os.system(user_command)
-```
-
-```javascript
-// BAD: eval() on any user input
-eval(userExpression);
-new Function(userCode)();
-
-// BAD: Dynamic import from user input
-import(userModulePath);
-
-// BAD: Server-side rendering of user-provided JSX/MDX expressions
-// This is EXACTLY what caused the Mintlify RCE
-renderToString(<>{userProvidedJSXExpression}</>);
-mdxCompile(userProvidedMDX); // Without sandboxing expressions
-```
-
-### Required Patterns
+## Path Traversal Prevention
 
 ```python
-# GOOD: If you MUST evaluate expressions, use a strict allowlist
-ALLOWED_OPERATIONS = {"+", "-", "*", "/"}
-ALLOWED_FUNCTIONS = {"abs", "min", "max", "round"}
-
-def safe_eval(expression: str) -> float:
-    """Evaluate only simple arithmetic with allowlisted operations."""
-    # Use ast.literal_eval for literals only
-    import ast
-    try:
-        return ast.literal_eval(expression)  # Only literals, no code execution
-    except (ValueError, SyntaxError):
-        raise ValueError("Invalid expression")
-
-# GOOD: Use sandboxed environments for user code (if absolutely required)
-# Example: Docker containers, WebAssembly, restricted VMs
-```
-
-```javascript
-// GOOD: Parse user data as data, never as code
-const userData = JSON.parse(userInput); // Data only, not executable
-
-// GOOD: Use template literals for interpolation, never eval
-const message = `Hello, ${sanitize(userName)}`;
-
-// GOOD: For MDX/JSX, strip or sandbox executable expressions
-const safeMDX = stripJSXExpressions(userMDX);
-```
-
-## 2. Path Traversal Prevention
-
-### Absolutely Forbidden
-
-```python
-# BAD: Direct path concatenation
-file_path = f"/uploads/{user_filename}"
-content = open(file_path).read()
-
-# BAD: Not decoding before checking
-if ".." not in user_path:  # WRONG: %2E%2E bypasses this!
-    serve_file(user_path)
-
-# BAD: Using user input in path.join without validation
-full_path = os.path.join(base_dir, user_input)
-```
-
-```javascript
-// BAD: Direct path construction
-const filePath = `/static/${subdomain}/${userPath}`;
-
-// BAD: Checking before URL decoding
-if (!userPath.includes("..")) {
-  // WRONG: %2F..%2F bypasses!
-  serveFile(userPath);
-}
-```
-
-### Required Patterns
-
-```python
-# GOOD: Decode, normalize, then validate
-import os
-import urllib.parse
-from pathlib import Path
-
 def safe_path(base_dir: str, user_path: str) -> Path:
-    """Safely resolve a user-provided path within a base directory."""
-    # 1. URL decode the path (handles %2E%2E, %2F, etc.)
     decoded = urllib.parse.unquote(user_path)
-
-    # 2. Normalize the path to resolve . and ..
-    normalized = os.path.normpath(decoded)
-
-    # 3. Remove leading slashes to prevent absolute path injection
-    normalized = normalized.lstrip("/\\")
-
-    # 4. Construct full path
+    normalized = os.path.normpath(decoded).lstrip("/\\")
     full_path = Path(base_dir).resolve() / normalized
-
-    # 5. CRITICAL: Verify the resolved path is still under base_dir
-    base_resolved = Path(base_dir).resolve()
-    if not str(full_path).startswith(str(base_resolved) + os.sep):
+    if not str(full_path).startswith(str(Path(base_dir).resolve()) + os.sep):
         raise ValueError("Path traversal detected")
-
     return full_path
 ```
 
-```javascript
-// GOOD: Decode, normalize, validate
-import path from "path";
+## Resource Access
 
-function safePath(baseDir, userPath) {
-  // 1. URL decode
-  const decoded = decodeURIComponent(userPath);
-
-  // 2. Normalize
-  const normalized = path.normalize(decoded).replace(/^(\.\.(\/|\\|$))+/, "");
-
-  // 3. Resolve and check containment
-  const fullPath = path.resolve(baseDir, normalized);
-  const baseResolved = path.resolve(baseDir);
-
-  if (!fullPath.startsWith(baseResolved + path.sep)) {
-    throw new Error("Path traversal detected");
-  }
-
-  return fullPath;
-}
-```
-
-## 3. Multi-Tenant Resource Isolation
-
-### Absolutely Forbidden
-
-```python
-# BAD: Serving resources without ownership verification
-@app.get("/assets/{tenant}/{filename}")
-async def get_asset(tenant: str, filename: str):
-    return FileResponse(f"/assets/{tenant}/{filename}")  # Anyone can access any tenant!
-
-# BAD: Trusting tenant ID from URL without verification
-@app.get("/api/{org_id}/data")
-async def get_data(org_id: str):
-    return await fetch_org_data(org_id)  # No auth check!
-```
-
-### Required Patterns
-
-```python
-# GOOD: Always verify the requester owns/can access the resource
-@app.get("/assets/{tenant}/{filename}")
-async def get_asset(
-    tenant: str,
-    filename: str,
-    current_user: User = Depends(get_current_user)
-):
-    # Verify the user belongs to this tenant
-    if not await user_belongs_to_tenant(current_user.id, tenant):
-        raise HTTPException(403, "Access denied")
-
-    safe_file = safe_path(f"/assets/{tenant}", filename)
-    return FileResponse(safe_file)
-
-# GOOD: Authorization check on every resource access
-@app.get("/api/{org_id}/data")
-async def get_data(
-    org_id: str,
-    current_user: User = Depends(get_current_user)
-):
-    if not await user_can_access_org(current_user.id, org_id):
-        raise HTTPException(403, "Access denied")
-    return await fetch_org_data(org_id)
-```
-
-## 4. Prevent IDOR (Insecure Direct Object Reference)
-
-### Required Pattern
-
-```python
-# GOOD: Every object access must verify ownership
-async def get_document(doc_id: str, user: User) -> Document:
-    doc = await db.fetch_document(doc_id)
-
-    if doc is None:
-        raise HTTPException(404)
-
-    # CRITICAL: Verify ownership before returning
-    if doc.owner_id != user.id and not user.is_admin:
-        raise HTTPException(403, "Access denied")
-
-    return doc
-```
-
-## 5. Template/Markup Injection Prevention
-
-### Absolutely Forbidden
-
-```python
-# BAD: Rendering user content with template engine
-template = Template(user_provided_template)
-output = template.render(context)
-
-# BAD: Jinja2 with user input as template
-env.from_string(user_input).render()
-```
-
-### Required Patterns
-
-```python
-# GOOD: User content is DATA, not TEMPLATE
-template = env.get_template("safe_template.html")  # Template from trusted source
-output = template.render(user_content=escape(user_input))  # User input as data
-
-# GOOD: Use autoescape and treat user content as text
-env = Environment(autoescape=True)
-```
-
-## Security Checklist
-
-Before deploying any endpoint that handles user input:
-
-1. [ ] **No eval/exec** - User input is never executed as code
-2. [ ] **Paths are sanitized** - URL decode → normalize → validate containment
-3. [ ] **Ownership verified** - Every resource access checks authorization
-4. [ ] **Templates are trusted** - User content is data, not template source
-5. [ ] **Origin validated** - Cross-tenant resource access is blocked
-
-## Why This Matters
-
-The Mintlify vulnerabilities allowed:
-
-- **RCE via MDX expressions** - Attackers gained full server access, stole secrets
-- **XSS via tenant confusion** - Attackers served malicious assets from victim domains
-- **Path traversal bypass** - URL-encoded `..` bypassed naive string checks
-- **Supply chain attacks** - Compromised docs for Discord, Twitter, Vercel, Cursor
-
-**One oversight can compromise your entire customer base.**
+Always verify ownership before serving: `if doc.owner_id != user.id: raise 403`
