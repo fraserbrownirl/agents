@@ -1,0 +1,105 @@
+---
+alwaysApply: true
+---
+
+# Type Hints Required
+
+**All Python function signatures MUST have complete type hints for parameters and return types.**
+
+## Required Format
+
+```python
+# GOOD: Fully typed function
+def process_event(event_id: str, data: dict[str, Any]) -> Event:
+    ...
+
+# GOOD: Async function with types
+async def fetch_user(user_id: str) -> User | None:
+    ...
+
+# GOOD: Function with no return value
+def log_event(message: str, level: str = "INFO") -> None:
+    ...
+```
+
+## Forbidden Patterns
+
+```python
+# BAD: Missing parameter types
+def process_event(event_id, data):
+    ...
+
+# BAD: Missing return type
+def fetch_user(user_id: str):
+    ...
+
+# BAD: Partial typing
+def process_event(event_id: str, data) -> Event:
+    ...
+```
+
+## Type Hint Guidelines
+
+### Use modern Python typing syntax (3.10+)
+
+```python
+# GOOD: Modern union syntax
+def get_user(id: str) -> User | None:
+    ...
+
+# GOOD: Modern list/dict syntax (no need for typing.List)
+def get_items(ids: list[str]) -> dict[str, Item]:
+    ...
+```
+
+### Use specific types over generic ones
+
+```python
+# GOOD: Specific types
+def process(items: list[Event]) -> dict[str, int]:
+    ...
+
+# AVOID: Overly generic (unless truly needed)
+def process(items: list) -> dict:
+    ...
+```
+
+### Type complex structures with TypedDict or dataclasses
+
+```python
+# GOOD: Structured types
+from typing import TypedDict
+
+class EventData(TypedDict):
+    name: str
+    date: str
+    venue_id: str | None
+
+def create_event(data: EventData) -> Event:
+    ...
+```
+
+### Use Callable for function parameters
+
+```python
+from collections.abc import Callable
+
+# GOOD: Typed callback
+def retry(fn: Callable[[], T], attempts: int = 3) -> T:
+    ...
+```
+
+## Exceptions
+
+- Lambda functions (type inference is usually sufficient)
+- Very short comprehensions where types are obvious
+- Test functions (pytest fixtures handle their own typing)
+- `*args` and `**kwargs` when truly dynamic (but prefer explicit params)
+
+## Why This Matters
+
+- Catches bugs before runtime (with mypy/pyright)
+- Self-documenting code
+- Better IDE autocomplete and refactoring
+- Makes code reviews easier
+- Required for maintainable large codebases

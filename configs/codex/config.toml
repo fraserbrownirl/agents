@@ -1,0 +1,29 @@
+model = "gpt-5.2-codex"
+model_reasoning_effort = "xhigh"
+tool_output_token_limit = 25000
+# Leave room for native compaction near the 272-273k context window.
+# Formula: 273000 - (tool_output_token_limit + 15000)
+# With tool_output_token_limit=25000 => 273000 - (25000 + 15000) = 233000
+model_auto_compact_token_limit = 233000
+
+[features]
+ghost_commit = false
+unified_exec = true
+apply_patch_freeform = true
+web_search_request = true
+skills = true
+shell_snapshot = true
+
+[projects."/Users/swadhinnanda/Projects/git/local_pulse"]
+trust_level = "trusted"
+
+[projects."/Users/steipete/Projects"]
+trust_level = "trusted"
+
+[projects."/Users/swadhinnanda/Projects/git/local_youtube_transcriber"]
+trust_level = "trusted"
+
+[notice.model_migrations]
+"gpt-5.2" = "gpt-5.2-codex"
+"gpt-5.1-codex-mini" = "gpt-5.2-codex"
+"gpt-5.1-codex-max" = "gpt-5.2-codex"

@@ -1,0 +1,128 @@
+---
+alwaysApply: true
+---
+
+# Safe Database Migrations
+
+**Never write destructive database migrations without explicit user confirmation. Data loss must be intentional, not accidental.**
+
+## Destructive Operations (Require Explicit Confirmation)
+
+Before writing ANY of these, ask the user: "This will permanently delete data. Are you sure?"
+
+- `DROP TABLE`
+- `DROP COLUMN`
+- `DROP INDEX` (if it affects query performance significantly)
+- `DROP DATABASE`
+- `DROP SCHEMA`
+- `TRUNCATE TABLE`
+- `DELETE FROM` without WHERE clause
+- Changing column types that lose precision (e.g., `TEXT` → `VARCHAR(50)`)
+- Removing `NOT NULL` constraints (can mask data issues)
+
+## Safe Migration Patterns
+
+### Adding columns
+
+```sql
+-- SAFE: Adding nullable column
+ALTER TABLE events ADD COLUMN venue_id UUID;
+
+-- SAFE: Adding column with default
+ALTER TABLE events ADD COLUMN status VARCHAR(20) DEFAULT 'draft';
+```
+
+### Renaming (prefer add-then-migrate-then-drop)
+
+```sql
+-- SAFER: Three-step rename
+-- Step 1: Add new column
+ALTER TABLE events ADD COLUMN event_name VARCHAR(200);
+
+-- Step 2: Migrate data (in application code or separate migration)
+UPDATE events SET event_name = name;
+
+-- Step 3: Drop old column (ONLY after verifying migration)
+-- ALTER TABLE events DROP COLUMN name;  -- Do this in separate PR after verification
+```
+
+### Adding constraints
+
+```sql
+-- SAFE: Add constraint without validation first (for large tables)
+ALTER TABLE events ADD CONSTRAINT fk_venue
+    FOREIGN KEY (venue_id) REFERENCES venues(id) NOT VALID;
+
+-- Then validate separately (can be slow but doesn't lock)
+ALTER TABLE events VALIDATE CONSTRAINT fk_venue;
+```
+
+### Creating indexes
+
+```sql
+-- SAFE: Create index concurrently (doesn't block writes)
+CREATE INDEX CONCURRENTLY idx_events_date ON events(date);
+```
+
+## Required Practices
+
+### 1. Always make migrations reversible
+
+```python
+# GOOD: Reversible migration
+def upgrade():
+    op.add_column('events', sa.Column('venue_id', sa.UUID()))
+
+def downgrade():
+    op.drop_column('events', 'venue_id')
+```
+
+### 2. Test migrations on a copy of production data
+
+Before running destructive migrations:
+
+1. Create a database backup
+2. Run migration on staging with production-like data
+3. Verify data integrity after migration
+
+### 3. Never drop columns/tables immediately
+
+```python
+# BAD: Immediate drop
+def upgrade():
+    op.drop_column('events', 'old_field')
+
+# GOOD: Mark as deprecated, drop in future release
+# Migration 1: Add deprecation comment
+# Migration 2 (weeks later): Actually drop after verifying nothing uses it
+```
+
+### 4. Use soft deletes for important data
+
+```sql
+-- Instead of DELETE, use soft delete
+ALTER TABLE events ADD COLUMN deleted_at TIMESTAMP;
+
+-- "Delete" by setting timestamp
+UPDATE events SET deleted_at = NOW() WHERE id = '...';
+
+-- Filter in queries
+SELECT * FROM events WHERE deleted_at IS NULL;
+```
+
+## Before Any Destructive Migration
+
+Ask yourself:
+
+1. Is there a backup?
+2. Can this be reversed?
+3. What happens if this fails halfway?
+4. Has this been tested on staging?
+5. Is there a rollback plan?
+
+## Why This Matters
+
+- Data loss is permanent and catastrophic
+- Production databases contain user data you're responsible for
+- "Oops" is not an acceptable incident report
+- It's much easier to delete data than to recover it

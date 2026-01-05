@@ -1,0 +1,425 @@
+---
+alwaysApply: true
+---
+
+# DRY and SOLID Principles
+
+**All code MUST follow DRY (Don't Repeat Yourself) and SOLID principles for maintainability, scalability, and code quality.**
+
+## DRY Principle (Don't Repeat Yourself)
+
+**Avoid code duplication by abstracting repeated logic into reusable functions, components, or modules.**
+
+### Forbidden Patterns
+
+```python
+# BAD: Duplicated validation logic
+def create_user(email: str, name: str) -> User:
+    if not email or "@" not in email:
+        raise ValueError("Invalid email")
+    if not name or len(name) < 2:
+        raise ValueError("Invalid name")
+    return User(email=email, name=name)
+
+def update_user(user_id: str, email: str, name: str) -> User:
+    if not email or "@" not in email:
+        raise ValueError("Invalid email")
+    if not name or len(name) < 2:
+        raise ValueError("Invalid name")
+    return update_user_in_db(user_id, email, name)
+```
+
+```javascript
+// BAD: Duplicated API call logic
+function fetchUserData(userId) {
+  return fetch(`/api/users/${userId}`)
+    .then(res => res.json())
+    .catch(err => console.error(err));
+}
+
+function fetchUserProfile(userId) {
+  return fetch(`/api/users/${userId}`)
+    .then(res => res.json())
+    .catch(err => console.error(err));
+}
+```
+
+### Required Patterns
+
+```python
+# GOOD: Abstracted validation into reusable function
+def validate_email(email: str) -> None:
+    if not email or "@" not in email:
+        raise ValueError("Invalid email")
+
+def validate_name(name: str) -> None:
+    if not name or len(name) < 2:
+        raise ValueError("Invalid name")
+
+def create_user(email: str, name: str) -> User:
+    validate_email(email)
+    validate_name(name)
+    return User(email=email, name=name)
+
+def update_user(user_id: str, email: str, name: str) -> User:
+    validate_email(email)
+    validate_name(name)
+    return update_user_in_db(user_id, email, name)
+```
+
+```javascript
+// GOOD: Reusable API utility function
+async function apiRequest(endpoint) {
+  try {
+    const response = await fetch(endpoint);
+    return await response.json();
+  } catch (error) {
+    console.error(`API request failed: ${endpoint}`, error);
+    throw error;
+  }
+}
+
+function fetchUserData(userId) {
+  return apiRequest(`/api/users/${userId}`);
+}
+
+function fetchUserProfile(userId) {
+  return apiRequest(`/api/users/${userId}/profile`);
+}
+```
+
+## SOLID Principles
+
+### 1. Single Responsibility Principle (SRP)
+
+**Each function, class, or module should have only one reason to change. It should do one thing and do it well.**
+
+#### Forbidden Patterns
+
+```python
+# BAD: Class doing too many things
+class UserManager:
+    def create_user(self, email: str, name: str) -> User:
+        # User creation logic
+        pass
+
+    def send_email(self, user: User, message: str) -> None:
+        # Email sending logic
+        pass
+
+    def generate_report(self, users: list[User]) -> str:
+        # Report generation logic
+        pass
+```
+
+#### Required Patterns
+
+```python
+# GOOD: Separate classes with single responsibilities
+class UserRepository:
+    def create_user(self, email: str, name: str) -> User:
+        # Only handles user persistence
+        pass
+
+class EmailService:
+    def send_email(self, user: User, message: str) -> None:
+        # Only handles email sending
+        pass
+
+class ReportGenerator:
+    def generate_report(self, users: list[User]) -> str:
+        # Only handles report generation
+        pass
+```
+
+### 2. Open/Closed Principle (OCP)
+
+**Code should be open for extension but closed for modification. Use abstractions, inheritance, or composition to extend behavior.**
+
+#### Forbidden Patterns
+
+```python
+# BAD: Modifying existing code to add new features
+def process_payment(amount: float, method: str) -> None:
+    if method == "credit_card":
+        # Credit card processing
+        pass
+    elif method == "paypal":
+        # PayPal processing
+        pass
+    elif method == "crypto":  # Requires modifying existing function
+        # Crypto processing
+        pass
+```
+
+#### Required Patterns
+
+```python
+# GOOD: Extensible through abstraction
+from abc import ABC, abstractmethod
+
+class PaymentProcessor(ABC):
+    @abstractmethod
+    def process(self, amount: float) -> None:
+        pass
+
+class CreditCardProcessor(PaymentProcessor):
+    def process(self, amount: float) -> None:
+        # Credit card processing
+        pass
+
+class PayPalProcessor(PaymentProcessor):
+    def process(self, amount: float) -> None:
+        # PayPal processing
+        pass
+
+class CryptoProcessor(PaymentProcessor):  # New feature without modifying existing code
+    def process(self, amount: float) -> None:
+        # Crypto processing
+        pass
+```
+
+### 3. Liskov Substitution Principle (LSP)
+
+**Subtypes should be substitutable for their base types without altering the correctness of the program.**
+
+#### Forbidden Patterns
+
+```python
+# BAD: Subtype violates parent contract
+class Bird:
+    def fly(self) -> None:
+        print("Flying")
+
+class Penguin(Bird):  # Penguin can't fly, violates LSP
+    def fly(self) -> None:
+        raise NotImplementedError("Penguins can't fly")
+```
+
+#### Required Patterns
+
+```python
+# GOOD: Proper inheritance hierarchy
+class Bird:
+    def move(self) -> None:
+        pass
+
+class FlyingBird(Bird):
+    def fly(self) -> None:
+        print("Flying")
+
+class Penguin(Bird):
+    def swim(self) -> None:
+        print("Swimming")
+```
+
+### 4. Interface Segregation Principle (ISP)
+
+**Prefer small, specific interfaces over large, general ones. Clients should not depend on methods they don't use.**
+
+#### Forbidden Patterns
+
+```python
+# BAD: Large interface forcing implementation of unused methods
+class Worker(ABC):
+    @abstractmethod
+    def work(self) -> None:
+        pass
+
+    @abstractmethod
+    def eat(self) -> None:
+        pass
+
+    @abstractmethod
+    def sleep(self) -> None:
+        pass
+
+class Robot(Worker):  # Robot doesn't need eat() or sleep()
+    def work(self) -> None:
+        pass
+
+    def eat(self) -> None:
+        raise NotImplementedError  # Forced to implement
+
+    def sleep(self) -> None:
+        raise NotImplementedError  # Forced to implement
+```
+
+#### Required Patterns
+
+```python
+# GOOD: Segregated interfaces
+class Workable(ABC):
+    @abstractmethod
+    def work(self) -> None:
+        pass
+
+class Eatable(ABC):
+    @abstractmethod
+    def eat(self) -> None:
+        pass
+
+class Sleepable(ABC):
+    @abstractmethod
+    def sleep(self) -> None:
+        pass
+
+class Human(Workable, Eatable, Sleepable):
+    def work(self) -> None:
+        pass
+
+    def eat(self) -> None:
+        pass
+
+    def sleep(self) -> None:
+        pass
+
+class Robot(Workable):  # Only implements what it needs
+    def work(self) -> None:
+        pass
+```
+
+### 5. Dependency Inversion Principle (DIP)
+
+**Depend on abstractions, not concretions. High-level modules should not depend on low-level modules; both should depend on abstractions.**
+
+#### Forbidden Patterns
+
+```python
+# BAD: High-level module depends on concrete implementation
+class UserService:
+    def __init__(self):
+        self.db = PostgreSQLDatabase()  # Concrete dependency
+
+    def get_user(self, user_id: str) -> User:
+        return self.db.query(f"SELECT * FROM users WHERE id = {user_id}")
+```
+
+#### Required Patterns
+
+```python
+# GOOD: Depend on abstraction
+from abc import ABC, abstractmethod
+
+class Database(ABC):
+    @abstractmethod
+    def query(self, query: str) -> Any:
+        pass
+
+class UserService:
+    def __init__(self, db: Database):  # Depend on abstraction
+        self.db = db
+
+    def get_user(self, user_id: str) -> User:
+        return self.db.query(f"SELECT * FROM users WHERE id = {user_id}")
+
+# Can inject any database implementation
+user_service = UserService(PostgreSQLDatabase())
+user_service = UserService(SQLiteDatabase())
+```
+
+## Functional Programming Principles
+
+**Use pure functions and avoid side effects where possible.**
+
+### Pure Functions
+
+```python
+# GOOD: Pure function (no side effects, same input = same output)
+def calculate_total(items: list[dict[str, float]]) -> float:
+    return sum(item["price"] * item["quantity"] for item in items)
+
+# BAD: Function with side effects
+total = 0
+def calculate_total(items: list[dict[str, float]]) -> float:
+    global total  # Side effect: modifies global state
+    total = sum(item["price"] * item["quantity"] for item in items)
+    return total
+```
+
+## Semantic Naming and Abstractions
+
+### Descriptive Names
+
+```python
+# BAD: Unclear names
+def proc(d: dict) -> list:
+    return [x for x in d.values() if x > 0]
+
+# GOOD: Descriptive names
+def extract_positive_values(data: dict[str, float]) -> list[float]:
+    return [value for value in data.values() if value > 0]
+```
+
+### Abstraction Levels
+
+```python
+# GOOD: Clear abstraction levels
+def process_user_registration(email: str, name: str) -> User:
+    """High-level function that orchestrates registration."""
+    validate_user_data(email, name)
+    user = create_user_account(email, name)
+    send_welcome_email(user)
+    return user
+
+def validate_user_data(email: str, name: str) -> None:
+    """Mid-level validation logic."""
+    validate_email(email)
+    validate_name(name)
+
+def validate_email(email: str) -> None:
+    """Low-level email validation."""
+    if not email or "@" not in email:
+        raise ValueError("Invalid email")
+```
+
+## Communication and Problem-Solving
+
+### Clarify Requirements
+
+- **Always ask for clarification** if the task is unclear before proceeding with implementation
+- **Document assumptions** clearly when making decisions
+- **Stick to current architecture** choices (e.g., `pyproject.toml`) unless the user suggests alternatives
+
+### Contextual Awareness
+
+- Follow existing patterns and conventions in the codebase
+- Maintain consistency with platform conventions
+- Consider scalability when making design decisions
+
+## Code Block Format
+
+**When outputting code blocks, include file name comments and context:**
+
+```python
+# file: services/user_service.py
+
+# ... existing code ...
+
+def get_user(user_id: str) -> User:
+    """Retrieve user by ID."""
+    return user_repository.find_by_id(user_id)
+
+# ... existing code ...
+```
+
+## Why This Matters
+
+- **DRY**: Reduces maintenance burden, prevents inconsistencies, makes refactoring easier
+- **SOLID**: Creates flexible, testable, maintainable code architecture
+- **Functional Programming**: Makes code more predictable and easier to reason about
+- **Semantic Naming**: Improves readability and reduces cognitive load
+- **Abstractions**: Hides complexity and exposes only necessary details
+
+## Checklist
+
+Before writing code, ask:
+
+1. **DRY**: Is this logic duplicated elsewhere? Can it be abstracted?
+2. **SRP**: Does this function/class do one thing well?
+3. **OCP**: Can new features be added without modifying existing code?
+4. **LSP**: Are subtypes truly substitutable for their base types?
+5. **ISP**: Are interfaces focused and specific?
+6. **DIP**: Do high-level modules depend on abstractions?
+7. **Naming**: Are names descriptive and semantic?
+8. **Abstraction**: Is complexity hidden behind clear interfaces?

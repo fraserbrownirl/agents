@@ -1,0 +1,154 @@
+---
+alwaysApply: true
+---
+
+# Centralized Settings Only
+
+**All configuration and environment variables MUST be defined in `apps/shared/settings.py`. Never scatter `os.getenv()` or `os.environ` calls across the codebase.**
+
+## The Pattern
+
+This project uses a Pydantic-based settings system with:
+
+1. **`apps/shared/settings.py`** - Single source of truth for all settings
+2. **`settings` proxy object** - Import and use `from apps.shared.settings import settings`
+3. **Typed, validated, documented fields** - Every setting has a type, default, and description
+
+## Forbidden Patterns
+
+### Direct os.getenv() calls in application code
+
+```python
+# BAD: Scattered environment variable access
+api_key = os.getenv("OPENROUTER_API_KEY")
+timeout = int(os.getenv("TIMEOUT", "30"))
+debug = os.getenv("DEBUG", "false").lower() == "true"
+
+# BAD: os.environ dictionary access
+database_url = os.environ["DATABASE_URL"]
+bucket = os.environ.get("GCS_BUCKET", "default-bucket")
+```
+
+### Inline defaults
+
+```python
+# BAD: Default values scattered in code
+timeout = os.getenv("API_TIMEOUT", "60")  # Where did "60" come from?
+model = os.getenv("MODEL_NAME", "gpt-4")  # Why is this the default?
+```
+
+### Environment variables in class __init__ or module level
+
+```python
+# BAD: Reading env vars at import time
+class MyService:
+    API_KEY = os.getenv("API_KEY")  # Scattered, untyped, undocumented
+
+# BAD: Module-level env access
+TIMEOUT = int(os.getenv("TIMEOUT", "30"))
+```
+
+## Required Pattern
+
+### 1. Add new settings to apps/shared/settings.py
+
+```python
+# In apps/shared/settings.py
+
+# First, add a default constant (if applicable)
+DEFAULT_MY_TIMEOUT_SECONDS = 30
+
+class Settings(BaseSettings):
+    # ...existing fields...
+
+    # Add your new setting with:
+    # - Type annotation
+    # - Default value (use constant or default_factory for secrets)
+    # - Description
+    # - Validation constraints (min/max, pattern, etc.)
+    my_timeout_seconds: int = Field(
+        DEFAULT_MY_TIMEOUT_SECONDS,
+        description="Timeout for my operation in seconds (>0).",
+        gt=0,
+        validation_alias="MY_TIMEOUT",  # Optional: allow MY_TIMEOUT env var
+    )
+```
+
+### 2. Import and use the settings object
+
+```python
+# GOOD: Import the settings proxy
+from apps.shared.settings import settings
+
+# GOOD: Access settings as typed attributes
+async def call_api():
+    timeout = settings.my_timeout_seconds  # Typed, validated, documented
+    api_key = settings.openrouter_api_key  # Secrets handled correctly
+
+# GOOD: Import specific defaults if needed for documentation
+from apps.shared.settings import DEFAULT_MY_TIMEOUT_SECONDS
+```
+
+### 3. For secrets, use the get_secret pattern
+
+```python
+# In apps/shared/settings.py
+from apps.shared.gcp_secrets import get_secret
+
+class Settings(BaseSettings):
+    my_api_key: str | None = Field(
+        default_factory=lambda: get_secret("MY_API_KEY"),
+        description="API key for my service.",
+    )
+```
+
+## Exceptions
+
+### Test files
+
+Tests may use `patch.dict(os.environ, ...)` to mock environment variables for testing the settings system itself.
+
+```python
+# ALLOWED: In tests only
+with patch.dict(os.environ, {"MY_SETTING": "test-value"}):
+    settings.refresh()  # Force reload
+    assert settings.my_setting == "test-value"
+```
+
+### Scripts in scripts/ directory
+
+CLI scripts that need environment-specific overrides (like `--prod` flags) may read environment variables directly, but should still prefer settings when possible.
+
+```python
+# ACCEPTABLE: In scripts/ for prod/local switching
+if args.prod:
+    prod_url = os.getenv('SUPABASE_DATABASE_URL_PROD')
+    os.environ['SUPABASE_DATABASE_URL'] = prod_url
+# Then use settings normally
+from apps.shared.settings import settings
+```
+
+### The settings.py file itself
+
+Obviously, `apps/shared/settings.py` reads environment variables - that's its job.
+
+## Benefits of This Pattern
+
+1. **Single source of truth** - All settings in one place
+2. **Type safety** - Pydantic validates types at startup
+3. **Documentation** - Every setting has a description
+4. **Validation** - Constraints (min/max, patterns) catch config errors early
+5. **IDE support** - Autocomplete and type checking work
+6. **Testability** - Mock `settings` object, not scattered env vars
+7. **Secret handling** - GCP Secret Manager integration in one place
+
+## Checklist Before Adding os.getenv()
+
+Before writing `os.getenv()` anywhere:
+
+1. [ ] Is this setting already in `apps/shared/settings.py`? Use it!
+2. [ ] If not, should it be? Add it to settings.py first
+3. [ ] Am I in a test file mocking env vars? That's OK
+4. [ ] Am I in a script with --prod/--local flags? Document why
+
+**Default answer: Add it to settings.py. There's almost never a good reason to scatter env vars.**

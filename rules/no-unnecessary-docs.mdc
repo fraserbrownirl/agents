@@ -1,0 +1,39 @@
+---
+alwaysApply: true
+---
+
+# CRITICAL: No Unsolicited Documentation Files
+
+**NEVER create `.md`, `.txt`, `.rst`, or any documentation files unless the user EXPLICITLY asks for them.**
+
+## Forbidden Actions (unless explicitly requested)
+
+- Creating README.md files
+- Creating CHANGELOG.md files
+- Creating docs/ folders or any files within
+- Creating summary files explaining code changes
+- Creating architecture documentation
+- Creating API documentation files
+- Creating any "helpful" documentation the user didn't ask for
+
+## What "explicitly requested" means
+
+The user must directly ask with phrases like:
+
+- "Create a README"
+- "Write documentation for..."
+- "Add a markdown file that..."
+- "Document this in a .md file"
+
+**Completing a coding task does NOT imply creating documentation.** Even if you build something complex, do NOT create accompanying docs unless asked.
+
+## What IS allowed without asking
+
+- Docstrings in code (Python, JS, etc.)
+- Inline code comments
+- Type hints and annotations
+- Console/log output explaining what was done
+
+## Why this rule exists
+
+Unsolicited documentation creates clutter, requires maintenance, and often goes stale. The user will ask for docs when they want them.

@@ -1,0 +1,60 @@
+---
+alwaysApply: true
+---
+
+# Database Documentation Required
+
+**Any database schema change MUST update both the schema file AND the documentation.**
+
+## Required Files to Update
+
+When modifying database tables, columns, indexes, policies, or storage:
+
+1. **Schema file**: `supabase/migrations/00000000000001_schema.sql`
+2. **Documentation**: `supabase/DATABASE.md`
+
+## What Triggers This Rule
+
+- Adding/removing/modifying tables
+- Adding/removing/modifying columns
+- Adding/removing/modifying indexes
+- Adding/removing/modifying RLS policies
+- Adding/removing/modifying storage buckets or policies
+- Adding/removing/modifying extensions
+
+## Update Checklist
+
+Before completing any database-related task:
+
+1. [ ] Schema SQL file updated with the change
+2. [ ] DATABASE.md "Tables" section updated (if table/column change)
+3. [ ] DATABASE.md "Storage Buckets" section updated (if storage change)
+4. [ ] DATABASE.md "Row Level Security" section updated (if RLS change)
+5. [ ] DATABASE.md "Appendix: Extensions" updated (if extension change)
+6. [ ] DATABASE.md "Appendix: Indexes" updated (if index change)
+7. [ ] DATABASE.md date updated in header
+
+## Schema File Is Source of Truth
+
+The schema file (`00000000000001_schema.sql`) is the canonical source. It must:
+
+- Be runnable on a fresh database
+- Contain all tables, indexes, policies, extensions
+- Include comments explaining purpose
+
+## Documentation Must Match Code
+
+If code references a table/column that doesn't exist in:
+- The schema file → Add it to schema
+- The DATABASE.md → Add it to docs
+
+If schema has a table/column that code doesn't use:
+- Consider removing from schema (dead code)
+- Or document why it exists (future use)
+
+## Never Do
+
+- Add a table in code without updating schema
+- Add a column in migration without updating DATABASE.md
+- Change column types without documenting
+- Add storage policies without documenting in DATABASE.md

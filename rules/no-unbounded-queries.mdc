@@ -1,0 +1,84 @@
+---
+alwaysApply: true
+---
+
+# No Unbounded Database Queries
+
+**Every SELECT query MUST have a LIMIT clause or equivalent constraint.**
+
+## Forbidden Patterns
+
+```python
+# BAD: Could return millions of rows
+await conn.fetch("SELECT * FROM events")
+await conn.fetch("SELECT * FROM users WHERE active = true")
+
+# BAD: Supabase without limit
+supabase.table("events").select("*").execute()
+
+# BAD: ORM without limit
+Event.query.all()
+session.query(User).filter_by(active=True).all()
+```
+
+## Required Patterns
+
+### Always specify a LIMIT
+
+```python
+# GOOD: Explicit limit
+await conn.fetch("SELECT * FROM events LIMIT 100")
+await conn.fetch("SELECT * FROM events ORDER BY created_at DESC LIMIT $1", limit)
+
+# GOOD: Supabase with limit
+supabase.table("events").select("*").limit(100).execute()
+
+# GOOD: ORM with limit
+Event.query.limit(100).all()
+```
+
+### Use pagination for large datasets
+
+```python
+# GOOD: Cursor-based pagination
+await conn.fetch("""
+    SELECT * FROM events
+    WHERE created_at < $1
+    ORDER BY created_at DESC
+    LIMIT $2
+""", cursor, page_size)
+
+# GOOD: Offset pagination (less efficient but acceptable for small datasets)
+await conn.fetch("""
+    SELECT * FROM events
+    ORDER BY id
+    LIMIT $1 OFFSET $2
+""", page_size, offset)
+```
+
+### Define sensible defaults and maximums
+
+```python
+# GOOD: Config-driven limits
+DEFAULT_PAGE_SIZE = 50
+MAX_PAGE_SIZE = 200
+
+def get_events(limit: int = DEFAULT_PAGE_SIZE):
+    limit = min(limit, MAX_PAGE_SIZE)  # Cap at maximum
+    return conn.fetch("SELECT * FROM events LIMIT $1", limit)
+```
+
+## Exceptions
+
+- `COUNT(*)` queries (returns single value)
+- Queries with `WHERE id = $1` (returns single row)
+- Aggregation queries (`GROUP BY` with known small cardinality)
+- Batch jobs with explicit streaming/chunking
+- Queries inside transactions that need full dataset for integrity
+
+## Why This Matters
+
+- Unbounded queries can crash your app (memory exhaustion)
+- Unbounded queries can crash your database (resource exhaustion)
+- Response times become unpredictable
+- One bad query can take down your entire service

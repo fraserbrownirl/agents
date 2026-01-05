@@ -1,0 +1,5 @@
+---
+alwaysApply: true
+---
+
+CRITICAL RULE: Never use try-except blocks that silently swallow exceptions and continue execution. Every except block MUST either: (1) Log the error AND immediately raise/re-raise, OR (2) Have an extremely good reason with explicit comment explaining why it's safe to continue. Silent failures are the worst kind of bugs - they hide problems and make debugging impossible. If something fails, the program should crash loudly and immediately so we know what's wrong. NO exceptions to this rule (pun intended).

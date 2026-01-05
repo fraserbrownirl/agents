@@ -1,0 +1,83 @@
+---
+alwaysApply: true
+---
+
+# CRITICAL: No Client-Side Console Logging
+
+**NEVER add console.log, console.warn, console.error, or console.debug to client-side JavaScript code.**
+
+## Why This Is Dangerous
+
+- **Security risk**: Logs expose implementation details, data structures, API responses, and potential vulnerabilities to anyone who opens DevTools
+- **Data leakage**: User data, tokens, or sensitive info can accidentally end up in logs
+- **Unprofessional**: Production apps should not spam the browser console
+- **Performance**: Excessive logging impacts client performance
+
+## Forbidden in Client-Side Code
+
+```javascript
+// ALL OF THESE ARE FORBIDDEN in frontend JS:
+console.log("User data:", userData);
+console.log("API response:", response);
+console.warn("Something happened");
+console.error("Error:", err);
+console.debug("Debug info");
+console.info("Info");
+console.table(data);
+console.dir(object);
+console.trace();
+```
+
+## What To Do Instead
+
+### 1. For debugging during development
+
+Use browser DevTools:
+
+- Breakpoints and step-through debugging
+- Network tab to inspect requests/responses
+- Watch expressions
+- Source maps
+
+Remove ALL console statements before committing.
+
+### 2. For error tracking in production
+
+Send errors to a server-side logging service:
+
+```javascript
+// GOOD: Send to server, don't log to console
+async function reportError(error, context) {
+  await fetch("/api/log-error", {
+    method: "POST",
+    body: JSON.stringify({ error: error.message, context }),
+  });
+}
+```
+
+### 3. For user-facing errors
+
+Show proper UI feedback, not console messages:
+
+```javascript
+// GOOD: Show user feedback
+showToast("Something went wrong. Please try again.");
+
+// BAD: Log to console where users won't see it anyway
+console.error("API failed:", error);
+```
+
+### 4. For development-only logging
+
+If you absolutely must log during development, use a flag that's stripped in production:
+
+```javascript
+// Acceptable pattern (but prefer DevTools debugging)
+if (process.env.NODE_ENV === "development") {
+  console.log("Debug:", data);
+}
+```
+
+## Server-Side Logging Is Different
+
+This rule applies to **client-side JavaScript only**. Server-side Python logging is allowed and encouraged (using proper logging libraries with appropriate log levels).

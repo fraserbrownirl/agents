@@ -1,0 +1,56 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)",
+      "Bash(npm:*)",
+      "Bash(poetry:*)",
+      "Bash(uv:*)",
+      "Bash(python:*)",
+      "Bash(node:*)",
+      "Bash(ls:*)",
+      "Bash(pwd:*)",
+      "Bash(which:*)",
+      "Read",
+      "WebFetch"
+    ],
+    "deny": []
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/plugins/security-guidance/hooks/security_reminder_hook.py"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/plugins/ralph-wiggum/hooks/stop-hook.sh"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true,
+    "browser-automation@browser-tools": true
+  },
+  "plugins": [
+    "~/.claude/plugins/ralph-wiggum",
+    "~/.claude/plugins/code-review",
+    "~/.claude/plugins/commit-commands",
+    "~/.claude/plugins/security-guidance",
+    "~/.claude/plugins/pr-review-toolkit",
+    "~/.claude/plugins/feature-dev",
+    "~/.claude/plugins/hookify",
+    "~/.claude/plugins/frontend-design",
+    "~/.claude/plugins/user/design-suite"
+  ]
+}

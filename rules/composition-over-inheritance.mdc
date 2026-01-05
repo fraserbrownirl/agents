@@ -1,0 +1,163 @@
+---
+alwaysApply: true
+---
+
+# Composition Over Inheritance
+
+**Always prefer composition over inheritance. Inheritance is an anti-pattern in most cases.**
+
+## Why Inheritance is Problematic
+
+1. **Tight coupling** - Subclasses are tightly bound to parent implementation details
+2. **Fragile base class** - Changes to parent can break all children unexpectedly
+3. **Inflexible** - Can't change behavior at runtime, locked into hierarchy
+4. **Diamond problem** - Multiple inheritance creates ambiguity
+5. **Breaks encapsulation** - Subclasses depend on parent internals
+6. **Hard to test** - Can't easily mock parent behavior
+
+## Forbidden Patterns
+
+```python
+# BAD: Deep inheritance hierarchy
+class BaseProcessor:
+    def process(self): ...
+
+class EnhancedProcessor(BaseProcessor):
+    def process(self): ...
+
+class SpecialEnhancedProcessor(EnhancedProcessor):  # 3 levels deep!
+    def process(self): ...
+
+# BAD: Inheritance for code reuse
+class DatabaseMixin:
+    def save(self): ...
+    def delete(self): ...
+
+class UserService(DatabaseMixin):  # Using inheritance just to get methods
+    pass
+
+# BAD: Overriding methods with different behavior
+class Animal:
+    def speak(self) -> str:
+        return "..."
+
+class Dog(Animal):
+    def speak(self) -> str:
+        return "Woof"  # Completely different implementation
+```
+
+## Required Patterns
+
+### Use Composition Instead
+
+```python
+# GOOD: Composition - inject dependencies
+class UserService:
+    def __init__(self, repository: UserRepository):
+        self.repository = repository  # HAS-A, not IS-A
+
+    def save_user(self, user: User) -> None:
+        self.repository.save(user)
+
+# GOOD: Strategy pattern for varying behavior
+class Processor:
+    def __init__(self, strategy: ProcessingStrategy):
+        self.strategy = strategy
+
+    def process(self, data):
+        return self.strategy.execute(data)
+
+# GOOD: Protocol for polymorphism (no inheritance needed)
+from typing import Protocol
+
+class Repository(Protocol):
+    def save(self, entity) -> None: ...
+    def find(self, id: str) -> Any: ...
+
+class PostgresRepository:  # Implements Protocol, doesn't inherit
+    def save(self, entity) -> None: ...
+    def find(self, id: str) -> Any: ...
+```
+
+### When Inheritance IS Acceptable
+
+1. **Abstract Base Classes (ABCs)** - For defining interfaces only (no implementation)
+   ```python
+   from abc import ABC, abstractmethod
+
+   class Repository(ABC):
+       @abstractmethod
+       def save(self, entity) -> None: ...
+   ```
+
+2. **Framework requirements** - When a framework demands it (e.g., Django models)
+   ```python
+   class User(models.Model):  # Django requires this
+       name = models.CharField(max_length=100)
+   ```
+
+3. **True IS-A relationships** - Rare cases where subtype truly is a parent type
+   ```python
+   class HTTPError(Exception):  # Error truly IS an Exception
+       pass
+   ```
+
+### Converting Inheritance to Composition
+
+```python
+# BEFORE: Inheritance
+class BaseProcessor:
+    def validate(self, data):
+        # validation logic
+        pass
+
+    def transform(self, data):
+        # transformation logic
+        pass
+
+class MyProcessor(BaseProcessor):
+    def process(self, data):
+        self.validate(data)
+        return self.transform(data)
+
+# AFTER: Composition
+class Validator:
+    def validate(self, data):
+        # validation logic
+        pass
+
+class Transformer:
+    def transform(self, data):
+        # transformation logic
+        pass
+
+class MyProcessor:
+    def __init__(self, validator: Validator, transformer: Transformer):
+        self.validator = validator
+        self.transformer = transformer
+
+    def process(self, data):
+        self.validator.validate(data)
+        return self.transformer.transform(data)
+```
+
+## Red Flags to Watch For
+
+- Class hierarchies more than 2 levels deep
+- `super()` calls that are hard to trace
+- Methods that just call `super().method()` with slight modifications
+- Mixin classes (usually a sign of horizontal code reuse via inheritance)
+- `isinstance()` checks to determine behavior
+- Protected methods (`_method`) being overridden
+
+## Checklist
+
+Before creating a subclass, ask:
+
+1. Is this a true IS-A relationship, or just code reuse?
+2. Could I achieve the same with composition (HAS-A)?
+3. Will the parent class ever change in ways that break this subclass?
+4. Am I overriding methods? (Usually a sign to use composition)
+5. Could I use a Protocol instead of an ABC?
+
+**Default answer: Use composition. Only inherit if you have a compelling reason.**

@@ -1,0 +1,95 @@
+---
+alwaysApply: true
+---
+
+# CRITICAL: Avoid Race Conditions
+
+Write concurrent-safe code. Always consider: "What happens if two requests/calls execute this simultaneously?"
+
+## Forbidden Patterns
+
+### 1. Check-then-act (NEVER do this)
+
+```python
+# BAD: Race between check and insert
+if not await db.get_user(email):
+    await db.insert_user(email)
+
+# GOOD: Atomic upsert with conflict handling
+await db.upsert_user(email, on_conflict="ignore")
+# OR use INSERT ... ON CONFLICT DO NOTHING/UPDATE
+```
+
+### 2. Read-modify-write without atomicity
+
+```python
+# BAD: Another request can modify between read and write
+count = await db.get_count(id)
+await db.set_count(id, count + 1)
+
+# GOOD: Atomic increment at database level
+await db.execute("UPDATE table SET count = count + 1 WHERE id = $1", id)
+```
+
+### 3. Multiple dependent operations without transactions
+
+```python
+# BAD: Partial failure leaves inconsistent state
+await db.deduct_balance(user_id, amount)
+await db.create_order(user_id, items)  # If this fails, balance is gone
+
+# GOOD: Wrap in transaction
+async with db.transaction():
+    await db.deduct_balance(user_id, amount)
+    await db.create_order(user_id, items)
+```
+
+### 4. File check-then-write
+
+```python
+# BAD: File could be created between check and write
+if not path.exists():
+    path.write_text(content)
+
+# GOOD: Atomic write with exclusive creation, or write-then-rename
+path.write_text(content)  # Overwrite is often fine
+# OR use tempfile + atomic rename for critical files
+```
+
+### 5. Assuming async operation order
+
+```javascript
+// BAD: No guarantee these complete in order
+fetchUserData(userId);
+updateUserUI(); // May run before data arrives
+
+// GOOD: Explicit dependency
+const data = await fetchUserData(userId);
+updateUserUI(data);
+```
+
+## Required Practices
+
+1. **Use database constraints** - Unique constraints, foreign keys, check constraints. Don't rely on application-level validation alone.
+
+2. **Use ON CONFLICT clauses** - For inserts that might conflict:
+
+   ```sql
+   INSERT INTO table (id, value) VALUES ($1, $2)
+   ON CONFLICT (id) DO UPDATE SET value = $2
+   ```
+
+3. **Use transactions** - For any multi-step database operation that must be atomic.
+
+4. **Use atomic operations** - Prefer `UPDATE SET x = x + 1` over fetch-increment-save.
+
+5. **Consider idempotency** - Operations should be safe to retry. Use idempotency keys for critical mutations.
+
+6. **Lock when necessary** - If you must have exclusive access, use database locks (`SELECT FOR UPDATE`) or application-level locking.
+
+## Questions to Ask Before Writing
+
+- What if this runs twice simultaneously?
+- What if it fails halfway through?
+- Is there a window where another request could interfere?
+- Can the database enforce this constraint instead of my code?

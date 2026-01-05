@@ -1,0 +1,193 @@
+---
+alwaysApply: true
+---
+
+# CRITICAL: Supabase Local Development Safety
+
+**Local Supabase has specific behaviors that can cause DATA LOSS. Follow these rules strictly.**
+
+## Migration File Rules
+
+### NEVER Rename Applied Migration Files
+
+```bash
+# ABSOLUTELY FORBIDDEN after migration has been applied:
+mv 20241228000000_my_migration.sql 20241228010000_my_migration.sql
+
+# This causes Supabase to see:
+# - A "missing" migration (old filename)
+# - A "new" migration (new filename)
+# Result: Forces `supabase db reset` which WIPES ALL DATA
+```
+
+**If you have a timestamp conflict:**
+
+```bash
+# WRONG: Renaming existing migration
+mv 20241228000000_existing.sql 20241228010000_existing.sql
+
+# CORRECT: Create a NEW migration file with different timestamp
+# Leave the existing file untouched
+touch supabase/migrations/20241228020000_new_changes.sql
+```
+
+### NEVER Delete Applied Migration Files
+
+```bash
+# FORBIDDEN: Deleting migrations that have already run
+rm supabase/migrations/20241228000000_old_migration.sql
+
+# This breaks Supabase's migration tracking
+# Result: Inconsistent state, may require db reset
+```
+
+### NEVER Modify Applied Migration Files
+
+```sql
+-- FORBIDDEN: Editing a migration that has already been applied
+-- File: 20241228000000_create_users.sql (already applied)
+-- Adding new lines or changing existing SQL will NOT be applied
+-- and creates drift between schema and migration history
+```
+
+**To make changes after a migration is applied:**
+
+```bash
+# CORRECT: Create a new migration for changes
+supabase migration new add_column_to_users
+
+# Then add your ALTER TABLE, CREATE INDEX, etc. to the new file
+```
+
+## Destructive Commands (Require User Confirmation)
+
+### ALWAYS Ask Before Running These
+
+Before executing ANY of these commands, you MUST ask: **"This will DELETE ALL DATA in local Supabase. Continue?"**
+
+```bash
+# DATA DESTRUCTION - REQUIRES EXPLICIT USER APPROVAL:
+supabase db reset        # Wipes database and re-runs all migrations
+supabase stop --no-backup # Stops without preserving data
+supabase db push --force # Force pushes schema changes
+```
+
+### Safe Commands (No confirmation needed)
+
+```bash
+# These are safe:
+supabase start           # Starts local Supabase
+supabase stop            # Stops with backup (default)
+supabase status          # Shows status
+supabase migration new   # Creates new migration file
+supabase db diff         # Shows schema differences
+supabase migration list  # Lists migrations
+```
+
+## Local vs Production Awareness
+
+### Local Supabase Is Ephemeral
+
+- Local Supabase data lives in Docker volumes
+- `supabase stop` preserves data by default
+- `supabase db reset` destroys everything
+- Data does NOT sync with production
+
+### Environment Indicators
+
+```bash
+# Always verify which environment you're working with:
+# Local:      postgresql://postgres:postgres@127.0.0.1:54322/postgres
+# Production: postgresql://postgres.[project-id]:[your-password]@aws-0-[region].pooler.supabase.com:6543/postgres
+
+# Check current connection in code:
+echo $SUPABASE_DATABASE_URL
+```
+
+## Storage Bucket Rules
+
+### Bucket Names Must Match Code
+
+```python
+# If code uploads to "drafts" bucket:
+storage.from_("drafts").upload(...)
+
+# Then "drafts" bucket MUST exist in local Supabase
+# Check supabase/config.toml for bucket definitions
+```
+
+### Creating Buckets
+
+```sql
+-- Via SQL (in migration or manually):
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('drafts', 'drafts', true)
+ON CONFLICT (id) DO NOTHING;
+```
+
+```toml
+# Via config.toml:
+[storage.buckets.drafts]
+public = true
+file_size_limit = "10MB"
+allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
+```
+
+## RLS (Row Level Security) in Local Dev
+
+### Service Role Bypasses RLS
+
+```python
+# Local Supabase service role key (public demo key, same for all local Supabase instances):
+# See: https://supabase.com/docs/guides/self-hosting/docker#api-keys
+# eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... (truncated - see Supabase docs)
+
+# This key bypasses all RLS policies
+# Use for backend services that need full database access
+```
+
+### Direct PostgreSQL Connections Have RLS
+
+```python
+# asyncpg connects as postgres user, NOT service role
+# RLS policies APPLY to direct connections
+# You need explicit policies for INSERT/UPDATE/DELETE
+```
+
+## Debugging Migration Issues
+
+### Check Migration Status
+
+```bash
+# See which migrations have been applied:
+supabase migration list
+
+# Check schema_migrations table directly:
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+  -c "SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version;"
+```
+
+### If Migrations Are Out of Sync
+
+```bash
+# Option 1: Reset (DESTROYS DATA - ask user first!)
+supabase db reset
+
+# Option 2: Manually fix schema_migrations table (advanced)
+# Only if you know exactly what you're doing
+```
+
+## Checklist Before Touching Migrations
+
+1. [ ] Is this a NEW migration file? (not renaming/editing existing)
+2. [ ] Does the timestamp NOT conflict with existing files?
+3. [ ] Have I checked `supabase migration list` for current state?
+4. [ ] Am I prepared for potential data loss if something goes wrong?
+5. [ ] Have I communicated with the user about destructive operations?
+
+## Why This Matters
+
+- Renamed migration = forced db reset = **ALL DATA LOST**
+- Local Supabase state is fragile and easy to corrupt
+- There is no "undo" for `supabase db reset`
+- Test data may take significant time to recreate

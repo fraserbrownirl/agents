@@ -1,0 +1,132 @@
+---
+alwaysApply: true
+---
+
+# Input Validation at Boundaries
+
+**All external input MUST be validated before use. Never trust data from users, APIs, or external systems.**
+
+## Boundaries That Require Validation
+
+- API endpoint request bodies and query parameters
+- Form submissions
+- URL path parameters
+- File uploads
+- Webhook payloads
+- External API responses
+- Data from message queues
+- CSV/JSON file imports
+
+## Required: Use Pydantic Models for API Input
+
+```python
+# GOOD: Pydantic model validates and types input
+from pydantic import BaseModel, Field, EmailStr
+
+class CreateUserRequest(BaseModel):
+    email: EmailStr
+    name: str = Field(min_length=1, max_length=100)
+    age: int = Field(ge=0, le=150)
+
+@app.post("/users")
+async def create_user(request: CreateUserRequest) -> User:
+    # request is already validated, safe to use
+    return await user_service.create(request.email, request.name, request.age)
+```
+
+## Forbidden Patterns
+
+```python
+# BAD: No validation, trusting raw input
+@app.post("/users")
+async def create_user(request: Request) -> User:
+    data = await request.json()
+    # data could be anything - missing fields, wrong types, malicious values
+    return await user_service.create(data["email"], data["name"], data["age"])
+
+# BAD: Manual validation that's incomplete
+@app.post("/users")
+async def create_user(request: Request) -> User:
+    data = await request.json()
+    if "email" not in data:
+        raise HTTPException(400, "email required")
+    # What about name? age? What if age is negative? What if email is invalid?
+    return await user_service.create(data["email"], data["name"], data["age"])
+```
+
+## Validation Rules
+
+### String fields
+
+```python
+class EventRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(max_length=5000)
+    slug: str = Field(pattern=r"^[a-z0-9-]+$")  # Alphanumeric + hyphens only
+```
+
+### Numeric fields
+
+```python
+class PaginationParams(BaseModel):
+    page: int = Field(ge=1, default=1)
+    limit: int = Field(ge=1, le=100, default=20)
+```
+
+### IDs and references
+
+```python
+from uuid import UUID
+
+class GetEventRequest(BaseModel):
+    event_id: UUID  # Validates UUID format
+```
+
+### Enums for constrained choices
+
+```python
+from enum import Enum
+
+class EventStatus(str, Enum):
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    CANCELLED = "cancelled"
+
+class UpdateEventRequest(BaseModel):
+    status: EventStatus
+```
+
+### URLs and emails
+
+```python
+from pydantic import HttpUrl, EmailStr
+
+class SubmitLinkRequest(BaseModel):
+    url: HttpUrl
+    contact_email: EmailStr
+```
+
+## Path Parameters
+
+```python
+# GOOD: FastAPI validates path params with type hints
+@app.get("/events/{event_id}")
+async def get_event(event_id: UUID) -> Event:  # Validates UUID format
+    ...
+
+# GOOD: Constrained path params
+from fastapi import Path
+
+@app.get("/events/{event_id}")
+async def get_event(
+    event_id: str = Path(min_length=1, max_length=50, pattern=r"^[a-zA-Z0-9-]+$")
+) -> Event:
+    ...
+```
+
+## Why This Matters
+
+- Unvalidated input is the #1 source of security vulnerabilities
+- Garbage in, garbage out - bad data corrupts your database
+- Validation at boundaries means you can trust data inside your system
+- Clear error messages help API consumers fix their requests

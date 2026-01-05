@@ -1,0 +1,48 @@
+---
+alwaysApply: true
+---
+
+# Bug Fix Testing Required
+
+**Every bug fix MUST include a test that reproduces and verifies the fix.**
+
+## Required
+
+When fixing a bug:
+
+1. **Write a test that reproduces the bug** - The test should fail before your fix is applied
+2. **Apply the fix**
+3. **Verify the test passes** - The same test should now pass
+
+## Why This Matters
+
+- Prevents regression of the same bug
+- Documents the expected behavior
+- Proves the fix actually works
+- Makes code review easier (reviewer can see what was broken)
+
+## Example
+
+```python
+# Bug: First section loses "## " prefix when ENTITIES is first
+
+# Test that reproduces the bug:
+def test_update_preserves_header_when_entities_first(self) -> None:
+    """Header prefix is preserved when ENTITIES is the first section."""
+    initial_doc = "## ENTITIES\n- name: Old Artist"
+
+    updated_doc = update_with_enrichment(
+        existing_context_doc=initial_doc,
+        enriched_entities=[{"name": "New Artist", "entity_type": "performer"}],
+    )
+
+    # This assertion would fail before the fix
+    assert updated_doc.startswith("## ENTITIES")
+```
+
+## No Exceptions
+
+If you cannot write a test for a bug fix, document why in the PR description. Valid reasons are rare:
+- UI-only bugs that require visual inspection
+- Bugs in third-party integrations that can't be mocked
+- Environment-specific issues (but consider integration tests)

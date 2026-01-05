@@ -1,0 +1,56 @@
+---
+alwaysApply: true
+---
+
+# Design System First: Frontend Component Reusability
+
+All frontend code MUST follow the "design system first" principle. Components must be reusable and centralized.
+
+## Design System Locations
+
+- **CSS Components**: `apps/frontend/static/css/design-system/components/`
+- **CSS Tokens (variables)**: `apps/frontend/static/css/design-system/tokens/`
+- **CSS Layouts**: `apps/frontend/static/css/design-system/layouts/`
+- **CSS Base (resets)**: `apps/frontend/static/css/design-system/base/`
+- **View-specific styles**: `apps/frontend/static/css/design-system/views/`
+- **HTML/Jinja Components**: `apps/frontend/templates/components/`
+- **JS Utilities**: `apps/frontend/static/js/` (reusable modules)
+
+## Rules
+
+1. **ALWAYS check existing components first** before writing new styles or templates. Search the design system folders for existing solutions.
+
+2. **New UI elements MUST go into the design system first**:
+
+   - Create/update the component in `design-system/components/` (CSS) or `templates/components/` (HTML)
+   - Then import/include it in the view that needs it
+   - NEVER write one-off styles directly in view files
+
+3. **Component naming convention**:
+
+   - CSS: `_component-name.css` (underscore prefix for partials)
+   - Templates: `component_name.html.j2`
+
+4. **CSS architecture**:
+
+   - Design tokens (colors, spacing, typography) go in `tokens/_variables.css`
+   - Reusable UI patterns (buttons, cards, modals) go in `components/`
+   - Page layouts go in `layouts/`
+   - View-specific compositions go in `views/` (should mostly compose existing components)
+
+5. **Template architecture**:
+
+   - Reusable HTML fragments go in `templates/components/`
+   - Use Jinja2 `{% include %}` or macros to import components into views
+   - Views should compose components, not duplicate markup
+
+6. **Before creating a new component, ask**:
+
+   - Does a similar component already exist?
+   - Can an existing component be extended or made more flexible?
+   - Is this truly reusable, or is it view-specific?
+
+7. **View-specific styles** are allowed in `design-system/views/` but should:
+   - Compose existing components via CSS classes
+   - Only contain layout/positioning specific to that view
+   - NOT duplicate styles that could be componentized
