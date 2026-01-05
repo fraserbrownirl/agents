@@ -1,17 +1,13 @@
 ---
-allowed-tools: Bash(git add:*), Bash(git status:*), Bash(git commit:*)
 description: Create a git commit
 ---
 
-## Context
+Create a git commit for the current changes.
 
-- Current git status: !`git status`
-- Current git diff (staged and unstaged changes): !`git diff HEAD`
-- Current branch: !`git branch --show-current`
-- Recent commits: !`git log --oneline -10`
+## Steps
 
-## Your task
-
-Based on the above changes, create a single git commit.
-
-You have the capability to call multiple tools in a single response. Stage and create the commit using a single message. Do not use any other tools or do anything else. Do not send any other text or messages besides these tool calls.
+1. Run `git status` to see current state
+2. Run `git diff HEAD` to see all changes
+3. Run `git log --oneline -5` to match commit style
+4. Stage relevant files with `git add`
+5. Create commit with descriptive message

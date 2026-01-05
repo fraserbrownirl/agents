@@ -1,25 +1,11 @@
 ---
 name: supabase
-description: Supabase CLI and local development workflow. Use for database migrations, linking local to production, RLS policies, storage buckets, and schema management. Covers local dev setup, migration workflow, and security best practices.
-version: 2.0.0
+description: Supabase CLI and local development workflow. Use for database migrations, linking local to production, RLS policies, storage buckets, and schema management.
 ---
 
-# Supabase CLI Comprehensive Skill
+# Supabase CLI Reference
 
-A complete reference for Supabase CLI, local development, and database management in this project.
-
-## Project-Specific Configuration
-
-| Setting | Value |
-|---------|-------|
-| Project Ref | `dzubljgdchgqcgpovakw` |
-| Dashboard | https://supabase.com/dashboard/project/dzubljgdchgqcgpovakw |
-| SQL Editor | https://supabase.com/dashboard/project/dzubljgdchgqcgpovakw/sql/new |
-| Schema File | `supabase/migrations/00000000000001_schema.sql` |
-| Documentation | `supabase/DATABASE.md` |
-| Config | `supabase/config.toml` |
-
----
+Reference for Supabase CLI, local development, and database management.
 
 ## Quick Reference
 
@@ -28,7 +14,7 @@ A complete reference for Supabase CLI, local development, and database managemen
 | Start local Supabase | `supabase start` |
 | Stop local Supabase | `supabase stop` |
 | Check status | `supabase status` |
-| Link to production | `supabase link --project-ref dzubljgdchgqcgpovakw` |
+| Link to production | `supabase link --project-ref <your-project-ref>` |
 | Create migration | `supabase migration new <name>` |
 | Push to production | `supabase db push` |
 | Pull from production | `supabase db pull` |
@@ -82,7 +68,7 @@ supabase stop --no-backup  # ⚠️ DESTRUCTIVE
 
 ```bash
 # Link to production project
-supabase link --project-ref dzubljgdchgqcgpovakw
+supabase link --project-ref <your-project-ref>
 
 # Verify link
 supabase projects list
@@ -130,7 +116,7 @@ ALTER TABLE users ADD COLUMN preferences JSONB DEFAULT '{}';
 EOF
 
 # 2. Run same SQL in production via SQL Editor
-# https://supabase.com/dashboard/project/dzubljgdchgqcgpovakw/sql/new
+# https://supabase.com/dashboard/project/<your-project-ref>/sql/new
 
 # 3. Update the schema file manually
 # supabase/migrations/00000000000001_schema.sql
@@ -275,10 +261,10 @@ WHERE tablename = 'your_table';
 ### Required for Production
 
 ```bash
-SUPABASE_URL=https://dzubljgdchgqcgpovakw.supabase.co
+SUPABASE_URL=https://<your-project-ref>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=eyJ...   # Public anon key (safe for frontend)
 SUPABASE_SECRET_KEY=eyJ...        # Service role key (backend only!)
-SUPABASE_DATABASE_URL=postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres
+SUPABASE_DATABASE_URL=postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres
 ```
 
 ### Local Development
@@ -382,7 +368,7 @@ CREATE POLICY "View all" ON users FOR SELECT USING (true);
 1. `supabase/migrations/00000000000001_schema.sql` - The SQL
 2. `supabase/DATABASE.md` - The documentation
 
-See `.cursor/rules/database-documentation-required.mdc` for the full rule.
+Keep schema documentation in sync with the actual SQL.
 
 ---
 

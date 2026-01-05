@@ -1,7 +1,6 @@
 ---
 description: DRY-SOLID refactoring specialist. Fixes code violations with minimal changes.
 mode: subagent
-model: openai/gpt-5.2
 temperature: 0.1
 permission:
   bash:
